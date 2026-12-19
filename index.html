@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B4F3A">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>KONECTA | Mobility, Safety &amp; Hospitality</title>
+  <meta name="description" content="KONECTA — mobile-first app for Abuja mobility (Ride Abuja), Emergency SOS safety, and hospitality (Stay Abuja).">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <!-- Desktop Preview Toolbar (hidden on mobile phones) -->
+  <div class="preview-toolbar" aria-label="Preview controls">
+    <div class="preview-toolbar-brand">
+      <strong>KONECTA</strong>
+      <span>Mobile App Prototype</span>
+    </div>
+    <button type="button" class="preview-toggle-btn" id="toggle-frame-btn" aria-pressed="true">
+      Phone Frame: On
+    </button>
+  </div>
+
+  <!-- Mobile App Shell -->
+  <div class="phone-shell" id="phone-shell" data-frame="phone">
+    <header class="app-header">
+      <div class="device-status-bar" aria-hidden="true">
+        <span class="status-time" id="status-bar-time">14:58</span>
+        <span class="dynamic-island"></span>
+        <span class="status-icons">
+          <svg viewBox="0 0 16 12" width="14" height="10" fill="currentColor"><rect x="0" y="7" width="2.5" height="5" rx="0.8"/><rect x="4" y="5" width="2.5" height="7" rx="0.8"/><rect x="8" y="2.5" width="2.5" height="9.5" rx="0.8"/><rect x="12" y="0" width="2.5" height="12" rx="0.8"/></svg>
+          <svg viewBox="0 0 16 12" width="14" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+          <span class="battery-icon"><span></span></span>
+        </span>
+      </div>
+      <div class="header-inner">
+        <button type="button" class="brand-btn" data-view-target="home" aria-label="KONECTA Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+              <rect width="36" height="36" rx="10" fill="#0B4F3A"/>
+              <path d="M18 6L28 10.5V17.5C28 23.6 23.7 28.9 18 30.5C12.3 28.9 8 23.6 8 17.5V10.5L18 6Z" stroke="#E5B94C" stroke-width="2" fill="#106B4E"/>
+              <circle cx="18" cy="16" r="3.5" fill="#FFFFFF"/>
+              <path d="M13 24C14.3 21.5 16 20.5 18 20.5C20 20.5 21.7 21.5 23 24" stroke="#E5B94C" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">KONECTA</span>
+            <span class="brand-loc">Wuse II · Abuja FCT</span>
+          </span>
+        </button>
+
+        <div class="header-right">
+          <button type="button" class="account-chip-btn" id="open-account-sheet-btn" aria-label="Switch account profile">
+            <span id="header-account-pill">Individual</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="app-main" tabindex="-1">
+      <div id="live-status" class="visually-hidden" role="status" aria-live="polite"></div>
+      <div id="app-toast" class="app-toast" aria-hidden="true"></div>
+
+      <!-- ==================== HOME VIEW ==================== -->
+      <section id="view-home" class="app-view is-active" aria-labelledby="home-heading">
+        <div class="mobile-stack">
+          <!-- Compact Emerald Hero Banner -->
+          <div class="mobile-hero-banner">
+            <div class="hero-top-row">
+              <span class="city-badge">Abuja FCT</span>
+              <span class="shield-status-pill" id="home-sos-member-pill">Individual Shield Active</span>
+            </div>
+            <h1 id="home-heading">KONECTA</h1>
+            <p class="hero-tagline">Your city. Your safety. Your convenience.</p>
+          </div>
+
+          <!-- Where to? Search Card -->
+          <form id="home-quick-ride-form" class="mobile-card quick-ride-card" aria-labelledby="quick-ride-title">
+            <div class="card-row-between">
+              <h2 id="quick-ride-title">Where would you like to go?</h2>
+              <span class="eta-chip">3–6m away</span>
+            </div>
+
+            <div class="quick-search-inputs">
+              <div class="field-group">
+                <label for="home-pickup">Pickup</label>
+                <input type="text" id="home-pickup" name="pickup" list="abuja-places" value="Wuse II — Aminu Kano Crescent" required autocomplete="street-address">
+              </div>
+              <div class="field-group">
+                <label for="home-destination">Destination in Abuja</label>
+                <input type="text" id="home-destination" name="destination" list="abuja-places" placeholder="Enter destination in Abuja" required>
+              </div>
+            </div>
+
+            <div class="h-scroll-chips" aria-label="Popular Abuja destinations">
+              <button type="button" class="chip-btn" data-quick-dest="Nnamdi Azikiwe International Airport (ABV)">✈️ Airport (ABV)</button>
+              <button type="button" class="chip-btn" data-quick-dest="Transcorp Hilton, Maitama">🏨 Hilton Maitama</button>
+              <button type="button" class="chip-btn" data-quick-dest="Jabi Lake Mall">🛍️ Jabi Mall</button>
+              <button type="button" class="chip-btn" data-quick-dest="Central Business District (CBD)">🏢 CBD</button>
+            </div>
+
+            <div class="two-btn-row">
+              <button type="submit" class="btn btn-primary btn-block">Book a ride</button>
+              <button type="button" class="btn btn-secondary" data-view-target="ride" data-ride-preset="airport">ABV Airport</button>
+            </div>
+          </form>
+
+          <!-- Prominent Mobile SOS Card -->
+          <aside class="sos-mobile-card" aria-labelledby="home-sos-title">
+            <div class="sos-mobile-row">
+              <div class="sos-mobile-copy">
+                <span class="sos-member-tag">For subscribed members</span>
+                <h2 id="home-sos-title">EMERGENCY SOS</h2>
+                <p>Tap for emergency assistance</p>
+                <label class="switch-row" for="home-silent-sos">
+                  <input type="checkbox" id="home-silent-sos">
+                  <span>Silent SOS mode</span>
+                </label>
+              </div>
+              <button type="button" class="sos-circle-btn" id="home-sos-btn" aria-describedby="home-sos-desc">
+                <span class="sos-circle-label">SOS</span>
+                <span class="sos-circle-sub">Tap</span>
+              </button>
+            </div>
+            <p id="home-sos-desc" class="sos-card-foot">
+              Shares live GPS for 24h/48h with emergency contacts &amp; verified response desk.
+              <button type="button" class="inline-link-btn" data-view-target="sos">Safety settings →</button>
+            </p>
+          </aside>
+
+          <!-- Explore Hospitality 2x2 Grid -->
+          <section class="home-block" aria-labelledby="explore-hosp-heading">
+            <div class="card-row-between">
+              <h2 id="explore-hosp-heading">Explore hospitality</h2>
+              <button type="button" class="inline-link-btn" data-view-target="stay">See all →</button>
+            </div>
+
+            <div class="hosp-2x2-grid">
+              <button type="button" class="hosp-tile" data-stay-category="hotels">
+                <span class="hosp-tile-icon" aria-hidden="true">🏨</span>
+                <span class="hosp-tile-title">Hotels</span>
+                <span class="hosp-tile-meta">Maitama · CBD</span>
+              </button>
+              <button type="button" class="hosp-tile" data-stay-category="shortlets">
+                <span class="hosp-tile-icon" aria-hidden="true">🛋️</span>
+                <span class="hosp-tile-title">Shortlets</span>
+                <span class="hosp-tile-meta">1–4 Bed Homes</span>
+              </button>
+              <button type="button" class="hosp-tile" data-stay-category="restaurants">
+                <span class="hosp-tile-icon" aria-hidden="true">🍽️</span>
+                <span class="hosp-tile-title">Restaurants</span>
+                <span class="hosp-tile-meta">Reserve tables</span>
+              </button>
+              <button type="button" class="hosp-tile" data-stay-category="entertainment">
+                <span class="hosp-tile-icon" aria-hidden="true">🎶</span>
+                <span class="hosp-tile-title">Entertainment</span>
+                <span class="hosp-tile-meta">Lounges &amp; Events</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Swipeable Featured Highlights -->
+          <section class="home-block" aria-labelledby="featured-heading">
+            <div class="card-row-between">
+              <h2 id="featured-heading">Featured in Abuja</h2>
+              <span class="swipe-hint">Swipe →</span>
+            </div>
+            <div class="featured-carousel" id="home-featured-carousel"></div>
+          </section>
+
+          <!-- Activity Feed -->
+          <section class="home-block" aria-labelledby="activity-heading">
+            <div class="card-row-between">
+              <h2 id="activity-heading">Your activity</h2>
+              <button type="button" class="inline-link-btn" data-view-target="plans">Plans &amp; Roadmap →</button>
+            </div>
+            <div id="home-activity-feed" class="activity-list"></div>
+          </section>
+
+          <!-- <p class="prototype-disclaimer" role="note">
+            Illustrative app concept, not a working booking or emergency service.
+          </p> -->
+        </div>
+      </section>
+
+      <!-- ==================== RIDE ABUJA VIEW ==================== -->
+      <section id="view-ride" class="app-view" aria-labelledby="ride-heading" hidden>
+        <div class="mobile-stack">
+          <div class="mobile-view-title">
+            <div>
+              <span class="division-tag">Mobility</span>
+              <h1 id="ride-heading">Ride Abuja</h1>
+            </div>
+            <span class="eta-chip" id="ride-account-label">Individual</span>
+          </div>
+
+          <!-- Map First -->
+          <div class="map-card">
+            <div class="abuja-map-stage">
+              <svg id="abuja-map-svg" viewBox="0 0 600 340" role="img" aria-label="Stylized map of Abuja districts showing pickup, destination, and nearby drivers">
+                <rect width="600" height="340" rx="16" fill="#EAF2ED"/>
+                <path d="M40 250 Q180 195 310 160 T560 80" stroke="#CFE0D6" stroke-width="10" fill="none" stroke-linecap="round"/>
+                <path d="M90 50 L270 170 L430 295" stroke="#CFE0D6" stroke-width="8" fill="none" stroke-linecap="round"/>
+                <path d="M120 135 L490 135" stroke="#D9E7DF" stroke-width="6" fill="none"/>
+                <path d="M290 35 L290 305" stroke="#D9E7DF" stroke-width="6" fill="none"/>
+                <g class="map-districts" fill="#476055" font-size="12" font-weight="700">
+                  <text x="105" y="70">GWARINPA</text>
+                  <text x="155" y="128">JABI / UTAKO</text>
+                  <text x="255" y="114">WUSE II</text>
+                  <text x="372" y="88">MAITAMA</text>
+                  <text x="296" y="188">CBD</text>
+                  <text x="345" y="242">GARKI</text>
+                  <text x="455" y="198">ASOKORO</text>
+                  <text x="65" y="292">LUGBE → AIRPORT (ABV)</text>
+                </g>
+                <path id="map-route-line" d="M270 128 Q320 105 390 95" stroke="#0B4F3A" stroke-width="4" stroke-dasharray="7 6" fill="none" stroke-linecap="round"/>
+                <g id="map-pickup-pin" transform="translate(270, 128)">
+                  <circle r="11" fill="#0B4F3A" opacity="0.22"/>
+                  <circle r="6" fill="#0B4F3A" stroke="#FFFFFF" stroke-width="2"/>
+                  <text x="10" y="4" font-size="12" font-weight="700" fill="#0B4F3A">Pickup</text>
+                </g>
+                <g id="map-dest-pin" transform="translate(390, 95)">
+                  <circle r="11" fill="#D97706" opacity="0.24"/>
+                  <circle r="6" fill="#D97706" stroke="#FFFFFF" stroke-width="2"/>
+                  <text x="10" y="4" font-size="12" font-weight="700" fill="#92400E">Dest</text>
+                </g>
+                <g id="map-drivers">
+                  <g class="driver-pin" data-driver-index="0" transform="translate(245, 148)">
+                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
+                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  </g>
+                  <g class="driver-pin" data-driver-index="1" transform="translate(310, 112)">
+                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
+                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  </g>
+                  <g class="driver-pin" data-driver-index="2" transform="translate(350, 160)">
+                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
+                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">SUV</text>
+                  </g>
+                  <g class="driver-pin" data-driver-index="3" transform="translate(215, 118)">
+                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
+                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  </g>
+                </g>
+              </svg>
+              <div class="map-floating-pill">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span id="nearby-driver-count">4 drivers nearby</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Trip Card (shown when booked) -->
+          <div id="active-trip-card" class="mobile-card active-trip-card" hidden>
+            <div class="trip-status-header">
+              <div>
+                <span class="trip-status-pill" id="trip-phase-pill">Driver En Route</span>
+                <h2 id="trip-driver-name">Musa Ibrahim · Toyota Corolla</h2>
+                <p id="trip-driver-meta">Plate: ABJ-482-KW</p>
+              </div>
+              <div class="trip-eta-box">
+                <strong id="trip-eta-value">4m</strong>
+                <span>ETA</span>
+              </div>
+            </div>
+            <progress id="trip-progress-bar" value="25" max="100" aria-label="Ride progress"></progress>
+            <div class="trip-action-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="advance-trip-btn">Next Stage</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rate-driver-btn">Rate</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" id="report-ride-btn">Report</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cancel-ride-btn">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Booking Sheet Card -->
+          <form id="ride-booking-form" class="mobile-card ride-form-card" novalidate>
+            <fieldset>
+              <legend>Service mode</legend>
+              <div class="h-scroll-pills">
+                <label class="radio-pill">
+                  <input type="radio" name="serviceType" value="ondemand" checked>
+                  <span>Now</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="serviceType" value="scheduled">
+                  <span>Schedule</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="serviceType" value="airport">
+                  <span>Airport ABV</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="serviceType" value="corporate">
+                  <span>Corporate</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="route-box">
+              <div class="field-group">
+                <label for="ride-pickup">Pickup <span aria-hidden="true">*</span></label>
+                <input type="text" id="ride-pickup" name="pickup" list="abuja-places" value="Wuse II — Aminu Kano Crescent" required>
+              </div>
+              <div class="swap-row">
+                <button type="button" id="swap-locations-btn" class="chip-btn" aria-label="Swap pickup and destination">⇅ Swap route</button>
+              </div>
+              <div class="field-group">
+                <label for="ride-destination">Destination <span aria-hidden="true">*</span></label>
+                <input type="text" id="ride-destination" name="destination" list="abuja-places" value="Transcorp Hilton, Maitama" required>
+              </div>
+            </div>
+
+            <div id="schedule-fields" class="schedule-box" hidden>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="ride-date">Date</label>
+                  <input type="date" id="ride-date" name="pickupDate">
+                </div>
+                <div class="field-group">
+                  <label for="ride-time">Time</label>
+                  <input type="time" id="ride-time" name="pickupTime" value="09:00">
+                </div>
+              </div>
+            </div>
+
+            <div id="corporate-fields" class="corporate-box" hidden>
+              <div class="field-group">
+                <label for="ride-cost-center">Cost center</label>
+                <input type="text" id="ride-cost-center" name="costCenter" placeholder="e.g., Abuja HQ Operations">
+              </div>
+            </div>
+
+            <fieldset>
+              <legend>Select vehicle class</legend>
+              <div class="tier-scroll-row" id="ride-tier-options">
+                <label class="tier-card">
+                  <input type="radio" name="rideClass" value="economy" checked>
+                  <span class="tier-body">
+                    <span class="tier-name">Economy</span>
+                    <span class="tier-price" data-tier-price="economy">₦2,800</span>
+                    <span class="tier-desc">3m · Sedan</span>
+                  </span>
+                </label>
+                <label class="tier-card">
+                  <input type="radio" name="rideClass" value="comfort">
+                  <span class="tier-body">
+                    <span class="tier-name">Comfort</span>
+                    <span class="tier-price" data-tier-price="comfort">₦3,900</span>
+                    <span class="tier-desc">4m · AC Plus</span>
+                  </span>
+                </label>
+                <label class="tier-card">
+                  <input type="radio" name="rideClass" value="premium">
+                  <span class="tier-body">
+                    <span class="tier-name">Premium</span>
+                    <span class="tier-price" data-tier-price="premium">₦6,200</span>
+                    <span class="tier-desc">6m · Executive</span>
+                  </span>
+                </label>
+                <label class="tier-card">
+                  <input type="radio" name="rideClass" value="suv">
+                  <span class="tier-body">
+                    <span class="tier-name">SUV</span>
+                    <span class="tier-price" data-tier-price="suv">₦8,500</span>
+                    <span class="tier-desc">6m · VIP / Bags</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Pay with</legend>
+              <div class="h-scroll-pills">
+                <label class="radio-pill">
+                  <input type="radio" name="paymentMethod" value="card" checked>
+                  <span>Card</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="paymentMethod" value="digital">
+                  <span>Transfer / Wallet</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="paymentMethod" value="cash">
+                  <span>Cash</span>
+                </label>
+                <label class="radio-pill" id="corp-pay-option" hidden>
+                  <input type="radio" name="paymentMethod" value="corporate_invoice">
+                  <span>Corporate</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="ride-cta-bar">
+              <div>
+                <span class="fare-meta" id="estimated-distance-display">4.6 km · ~12 mins</span>
+                <strong class="fare-amount" id="estimated-fare-display">₦2,800</strong>
+              </div>
+              <button type="submit" class="btn btn-primary" id="confirm-ride-btn">Request Ride</button>
+            </div>
+          </form>
+
+          <!-- Nearby Drivers Compact List -->
+          <div id="nearby-drivers-card" class="mobile-card">
+            <h2>Drivers nearby</h2>
+            <ul class="driver-list" id="nearby-drivers-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== EMERGENCY SOS VIEW ==================== -->
+      <section id="view-sos" class="app-view" aria-labelledby="sos-view-heading" hidden>
+        <div class="mobile-stack">
+          <div class="mobile-view-title">
+            <div>
+              <span class="division-tag division-tag-sos">Safety</span>
+              <h1 id="sos-view-heading">Emergency SOS</h1>
+            </div>
+            <span class="shield-status-pill" id="sos-tier-status">Individual Shield</span>
+          </div>
+
+          <div class="sos-hero-panel">
+            <p class="sos-panel-sub" id="sos-subscription-label">Active (Individual Package)</p>
+            <button type="button" class="sos-circle-btn sos-circle-lg" id="sos-page-trigger-btn">
+              <span class="sos-circle-label">SOS</span>
+              <span class="sos-circle-sub">Tap for help</span>
+            </button>
+            <p class="sos-panel-note">24/7 monitoring desk · Live GPS escalation · PIN false-alarm protection</p>
+          </div>
+
+          <form id="sos-settings-form" class="mobile-card mobile-form-stack">
+            <h2>Safety controls</h2>
+
+            <fieldset>
+              <legend>Authorized responder location window</legend>
+              <div class="segmented-2">
+                <label class="seg-option">
+                  <input type="radio" name="shareDuration" value="24" checked>
+                  <span>24 hours</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="shareDuration" value="48">
+                  <span>48 hours</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <label class="toggle-list-row" for="setting-silent-sos">
+              <span>
+                <strong>Silent SOS Mode</strong>
+                <small>Discreet alert without alarm audio</small>
+              </span>
+              <input type="checkbox" id="setting-silent-sos" class="ios-switch">
+            </label>
+
+            <label class="toggle-list-row" for="setting-audio-consent">
+              <span>
+                <strong>Emergency Audio Recording</strong>
+                <small>Consent-based ambient safeguard</small>
+              </span>
+              <input type="checkbox" id="setting-audio-consent" class="ios-switch" checked>
+            </label>
+
+            <div class="field-group">
+              <label for="sos-cancel-pin">False-alarm cancellation PIN (4 digits)</label>
+              <div class="inline-input-row">
+                <input type="text" id="sos-cancel-pin" inputmode="numeric" pattern="\d{4}" maxlength="4" value="1234" required>
+                <button type="submit" class="btn btn-secondary">Save</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="mobile-card">
+            <h2>Emergency contacts</h2>
+            <ul id="emergency-contacts-list" class="contacts-list"></ul>
+
+            <form id="add-contact-form" class="add-contact-form">
+              <h3>Add contact</h3>
+              <div class="field-group">
+                <label for="contact-name">Full name</label>
+                <input type="text" id="contact-name" required autocomplete="name" placeholder="e.g., Amina Bello">
+              </div>
+              <div class="field-row-2">
+                <div class="field-group">
+                  <label for="contact-phone">Phone</label>
+                  <input type="tel" id="contact-phone" required autocomplete="tel" placeholder="+234 803...">
+                </div>
+                <div class="field-group">
+                  <label for="contact-role">Relationship</label>
+                  <input type="text" id="contact-role" required placeholder="Spouse / Admin">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Add Emergency Contact</button>
+            </form>
+          </div>
+
+          <div class="governance-callout" role="note">
+            <h3>Police &amp; Partner Verification Rule</h3>
+            <p>KONECTA never advertises that the Nigeria Police Force or a security partner has been alerted until an authorized partner explicitly acknowledges the incident.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STAY ABUJA VIEW ==================== -->
+      <section id="view-stay" class="app-view" aria-labelledby="stay-heading" hidden>
+        <div class="mobile-stack">
+          <div class="mobile-view-title">
+            <div>
+              <span class="division-tag">Hospitality</span>
+              <h1 id="stay-heading">Stay Abuja</h1>
+            </div>
+            <span class="eta-chip" id="stay-booking-count">0 Active</span>
+          </div>
+
+          <div class="mobile-card stay-search-card">
+            <search>
+              <form id="stay-search-form" class="mobile-form-stack">
+                <div class="field-group">
+                  <label for="stay-query">Search hotels, short-lets &amp; dining</label>
+                  <input type="search" id="stay-query" placeholder="Search Maitama, Hilton, lounge...">
+                </div>
+                <div class="field-group">
+                  <label for="stay-district">FCT District</label>
+                  <select id="stay-district">
+                    <option value="all">All Abuja Districts</option>
+                    <option value="Maitama">Maitama</option>
+                    <option value="Wuse II">Wuse II</option>
+                    <option value="CBD">Central Business District</option>
+                    <option value="Asokoro">Asokoro</option>
+                    <option value="Jabi">Jabi</option>
+                    <option value="Lifecamp">Lifecamp</option>
+                  </select>
+                </div>
+              </form>
+            </search>
+
+            <div class="h-scroll-chips" role="group" aria-label="Hospitality categories">
+              <button type="button" class="filter-chip is-active" data-stay-filter="all">All</button>
+              <button type="button" class="filter-chip" data-stay-filter="hotels">Hotels</button>
+              <button type="button" class="filter-chip" data-stay-filter="shortlets">Shortlets</button>
+              <button type="button" class="filter-chip" data-stay-filter="restaurants">Restaurants</button>
+              <button type="button" class="filter-chip" data-stay-filter="entertainment">Lounges &amp; Events</button>
+            </div>
+          </div>
+
+          <div id="stay-listings-grid" class="stay-mobile-list"></div>
+
+          <section class="mobile-card" aria-labelledby="concierge-heading">
+            <h2 id="concierge-heading">Travel &amp; Concierge Desk</h2>
+            <p class="section-sub">Request ABV airport pickup bundles or custom group bookings.</p>
+            <form id="concierge-form" class="mobile-form-stack">
+              <div class="field-group">
+                <label for="concierge-service">Service</label>
+                <select id="concierge-service">
+                  <option value="Airport Pickup + Hotel Bundle">Airport Pickup + Hotel Bundle</option>
+                  <option value="Corporate Group Short-let">Corporate Group Short-let</option>
+                  <option value="VIP Restaurant / Lounge Table">VIP Restaurant / Lounge Table</option>
+                  <option value="Event Tickets &amp; Chauffeur">Event Tickets &amp; Chauffeur</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="concierge-date">Date</label>
+                <input type="date" id="concierge-date" required>
+              </div>
+              <div class="field-group">
+                <label for="concierge-notes">Details</label>
+                <input type="text" id="concierge-notes" placeholder="2 guests, ABV arrival 16:30" required>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Request Concierge</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== PLANS & ROADMAP VIEW ==================== -->
+      <section id="view-plans" class="app-view" aria-labelledby="plans-heading" hidden>
+        <div class="mobile-stack">
+          <div class="mobile-view-title">
+            <div>
+              <span class="division-tag">Business &amp; Scale</span>
+              <h1 id="plans-heading">Plans &amp; Roadmap</h1>
+            </div>
+          </div>
+
+          <div class="segmented-2" role="group" aria-label="Billing cycle">
+            <button type="button" class="seg-btn is-active" data-billing="monthly" aria-pressed="true">Monthly</button>
+            <button type="button" class="seg-btn" data-billing="yearly" aria-pressed="false">Yearly (-20%)</button>
+          </div>
+
+          <div class="packages-stack" id="packages-grid"></div>
+
+          <section class="mobile-card" aria-labelledby="revenue-heading">
+            <h2 id="revenue-heading">Revenue Streams</h2>
+            <div class="table-scroll">
+              <table class="revenue-table">
+                <caption>KONECTA revenue streams</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Revenue Model</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Transportation</th><td>Commission per ride + ABV margin</td></tr>
+                  <tr><th scope="row">Security (SOS)</th><td>Monthly / Annual Shield plans</td></tr>
+                  <tr><th scope="row">Hotels &amp; Shortlets</th><td>Booking commission</td></tr>
+                  <tr><th scope="row">Restaurants</th><td>Referral &amp; reservation fees</td></tr>
+                  <tr><th scope="row">Premium &amp; Corporate</th><td>Bundled &amp; business packages</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="mobile-stack" aria-labelledby="roadmap-heading">
+            <h2 id="roadmap-heading">Abuja-First Rollout</h2>
+            <ol class="roadmap-stack">
+              <li class="mobile-card roadmap-item">
+                <span class="phase-num">Phase 1</span>
+                <h3>Ride Abuja &amp; Driver App</h3>
+                <p>Launch on-demand, scheduled, and ABV airport mobility across FCT districts.</p>
+              </li>
+              <li class="mobile-card roadmap-item">
+                <span class="phase-num">Phase 2</span>
+                <h3>Emergency SOS Infrastructure</h3>
+                <p>Verified security partners, Police liaison MOUs, GPS fallback, and 24/7 escalation drills.</p>
+              </li>
+              <li class="mobile-card roadmap-item">
+                <span class="phase-num">Phase 3</span>
+                <h3>Stay Abuja Hospitality</h3>
+                <p>Hotels, short-lets, dining, nightlife, events, and concierge commissions.</p>
+              </li>
+              <li class="mobile-card roadmap-item">
+                <span class="phase-num">Phase 4</span>
+                <h3>Corporate &amp; Nigeria Scale</h3>
+                <p>Enterprise accounts, bundled memberships, then Lagos, Port Harcourt &amp; Kano.</p>
+              </li>
+            </ol>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Native-feel Mobile Bottom Tab Bar with Raised Center SOS -->
+    <nav class="mobile-tab-bar" aria-label="App navigation">
+      <button type="button" class="mobile-tab is-active" data-view-target="home" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="mobile-tab" data-view-target="ride">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><rect x="3" y="15" width="18" height="5" rx="2"/><circle cx="7.5" cy="17.5" r="1"/><circle cx="16.5" cy="17.5" r="1"/></svg>
+        <span>Ride</span>
+      </button>
+      <button type="button" class="mobile-tab-sos" id="mobile-sos-trigger" aria-label="Trigger Emergency SOS">
+        <span>SOS</span>
+      </button>
+      <button type="button" class="mobile-tab" data-view-target="stay">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12"/><path d="M3 14h18"/><path d="M7 10h3"/></svg>
+        <span>Stay</span>
+      </button>
+      <button type="button" class="mobile-tab" data-view-target="plans">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3.5v6c0 4.5-3.4 8.4-8 9.5-4.6-1.1-8-5-8-9.5v-6L12 3z"/></svg>
+        <span>Plans</span>
+      </button>
+      <div class="home-indicator-wrap" aria-hidden="true">
+        <span class="home-indicator"></span>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Shared Abuja Places Datalist -->
+  <datalist id="abuja-places">
+    <option value="Wuse II — Aminu Kano Crescent">
+    <option value="Transcorp Hilton, Maitama">
+    <option value="Nnamdi Azikiwe International Airport (ABV)">
+    <option value="Central Business District (CBD)">
+    <option value="Jabi Lake Mall">
+    <option value="Asokoro — Yakubu Gowon Crescent">
+    <option value="Garki Area 11">
+    <option value="Gwarinpa 1st Avenue">
+    <option value="Utako District">
+    <option value="Lugbe — Airport Road">
+  </datalist>
+
+  <!-- ==================== MOBILE BOTTOM-SHEET MODALS (<dialog>) ==================== -->
+
+  <!-- 1. Account Switcher Bottom Sheet -->
+  <dialog id="account-sheet-dialog" class="bottom-sheet" aria-labelledby="account-sheet-title" closedby="any">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h1 id="account-sheet-title">Choose Account Profile</h1>
+      <button type="button" class="icon-close-btn" id="close-account-sheet-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body">
+      <button type="button" class="sheet-option-btn" data-account-mode="individual">
+        <strong>Individual</strong>
+        <span>Personal rides, Individual Shield SOS &amp; dining</span>
+      </button>
+      <button type="button" class="sheet-option-btn" data-account-mode="family">
+        <strong>Family (up to 5 members)</strong>
+        <span>Shared family SOS alerts &amp; short-let stays</span>
+      </button>
+      <button type="button" class="sheet-option-btn" data-account-mode="corporate">
+        <strong>Corporate Organization</strong>
+        <span>Cost-center billing, fleet dispatch &amp; executive SOS</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- 2. Emergency SOS Bottom Sheet -->
+  <dialog id="sos-dialog" class="bottom-sheet sos-sheet" aria-labelledby="sos-modal-title" closedby="closerequest">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="dialog-header dialog-header-sos">
+      <div>
+        <span class="dialog-eyebrow" id="sos-modal-mode-tag">EMERGENCY PROTOCOL · DEMO</span>
+        <h1 id="sos-modal-title">Emergency SOS Activated</h1>
+      </div>
+      <span class="gps-badge">9.0765° N, 7.3986° E</span>
+    </div>
+
+    <div class="sheet-body">
+      <div class="sos-countdown-panel">
+        <p>Alerting contacts &amp; 24/7 Abuja Desk in <strong id="sos-countdown-num">5</strong>s…</p>
+        <p class="small-muted">Cancel false alarm with 4-digit PIN (Demo PIN: <code id="sos-demo-pin-hint">1234</code>).</p>
+      </div>
+
+      <ul class="escalation-list" id="sos-escalation-list">
+        <li class="esc-item is-done"><span>GPS captured (Wuse II) · Window: <strong id="sos-window-label">24h</strong></span></li>
+        <li class="esc-item" id="esc-contacts"><span>Emergency contacts</span><strong class="esc-state">Queued</strong></li>
+        <li class="esc-item" id="esc-desk"><span>KONECTA 24/7 Desk</span><strong class="esc-state">Queued</strong></li>
+        <li class="esc-item" id="esc-partner"><span>Security / Police Partner</span><strong class="esc-state esc-pending">Not yet acknowledged</strong></li>
+      </ul>
+
+      <div class="sos-partner-rule">
+        <span>Police are never shown as alerted before partner acknowledgment.</span>
+        <button type="button" class="btn btn-sm btn-secondary" id="simulate-partner-ack-btn">Simulate Partner Acknowledgment</button>
+      </div>
+
+      <div class="field-group">
+        <label for="sos-responder-update">Update responders</label>
+        <div class="inline-input-row">
+          <input type="text" id="sos-responder-update" placeholder="e.g., Near Maitama Junction...">
+          <button type="button" class="btn btn-primary" id="send-sos-update-btn">Send</button>
+        </div>
+        <ul id="sos-updates-log" class="updates-log"></ul>
+      </div>
+
+      <form id="sos-cancel-form" class="sos-cancel-form">
+        <label for="sos-pin-verify">Cancel SOS with 4-digit PIN</label>
+        <div class="inline-input-row">
+          <input type="text" id="sos-pin-verify" inputmode="numeric" maxlength="4" placeholder="Enter PIN" autocomplete="off">
+          <button type="submit" class="btn btn-secondary" autofocus>Cancel SOS</button>
+        </div>
+        <p id="sos-pin-error" class="error-text" role="alert" hidden></p>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- 3. Hospitality Booking Bottom Sheet -->
+  <dialog id="stay-booking-dialog" class="bottom-sheet" aria-labelledby="stay-modal-title" closedby="any">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <span class="dialog-eyebrow" id="stay-modal-category">Stay Abuja</span>
+        <h1 id="stay-modal-title">Reserve Listing</h1>
+      </div>
+      <button type="button" class="icon-close-btn" id="close-stay-dialog-btn" aria-label="Close">✕</button>
+    </div>
+    <form id="stay-booking-form" class="sheet-body">
+      <p id="stay-modal-subtitle" class="small-muted"></p>
+      <div class="field-row-2">
+        <div class="field-group">
+          <label for="booking-date">Date</label>
+          <input type="date" id="booking-date" required>
+        </div>
+        <div class="field-group">
+          <label for="booking-guests">Guests / Nights</label>
+          <input type="number" id="booking-guests" min="1" max="14" value="2" required>
+        </div>
+      </div>
+      <label class="toggle-list-row" for="booking-airport-addon">
+        <span>
+          <strong>Add ABV Airport Pickup (+₦14,000)</strong>
+          <small>Ride Abuja Comfort/SUV meet-and-greet</small>
+        </span>
+        <input type="checkbox" id="booking-airport-addon" class="ios-switch">
+      </label>
+      <div class="field-group">
+        <label for="booking-notes">Notes (optional)</label>
+        <input type="text" id="booking-notes" placeholder="Late check-in, dietary preference...">
+      </div>
+      <div class="two-btn-row">
+        <button type="button" class="btn btn-ghost" id="cancel-stay-dialog-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-block">Confirm Booking</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 4. Driver Rating / Report Bottom Sheet -->
+  <dialog id="ride-feedback-dialog" class="bottom-sheet" aria-labelledby="feedback-modal-title" closedby="any">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <span class="dialog-eyebrow">Ride Abuja</span>
+        <h1 id="feedback-modal-title">Rate Driver or Report</h1>
+      </div>
+      <button type="button" class="icon-close-btn" id="close-feedback-dialog-btn" aria-label="Close">✕</button>
+    </div>
+    <form id="ride-feedback-form" class="sheet-body">
+      <fieldset>
+        <legend>Rating</legend>
+        <div class="h-scroll-pills">
+          <label class="radio-pill"><input type="radio" name="driverRating" value="5" checked><span>★ 5</span></label>
+          <label class="radio-pill"><input type="radio" name="driverRating" value="4"><span>★ 4</span></label>
+          <label class="radio-pill"><input type="radio" name="driverRating" value="3"><span>★ 3</span></label>
+          <label class="radio-pill"><input type="radio" name="driverRating" value="2"><span>★ 2</span></label>
+          <label class="radio-pill"><input type="radio" name="driverRating" value="1"><span>★ 1</span></label>
+        </div>
+      </fieldset>
+      <div class="field-group">
+        <label for="feedback-issue-type">Issue (optional)</label>
+        <select id="feedback-issue-type">
+          <option value="None — Smooth Trip">None — Smooth Trip</option>
+          <option value="Route / Fare Discrepancy">Route / Fare Discrepancy</option>
+          <option value="Vehicle Condition / AC">Vehicle Condition / AC</option>
+          <option value="Driver Conduct / Safety">Driver Conduct / Safety</option>
+          <option value="Lost Item">Lost Item</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label for="feedback-comment">Comments</label>
+        <textarea id="feedback-comment" rows="2" placeholder="Share feedback..."></textarea>
+      </div>
+      <div class="two-btn-row">
+        <button type="button" class="btn btn-ghost" id="cancel-feedback-dialog-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-block">Submit</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
