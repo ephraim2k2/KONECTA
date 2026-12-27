@@ -2976,7 +2976,9 @@ class _AbujaMapViewState extends State<_AbujaMapView>
                     _AbujaDistrictNode? nearest;
                     var bestDist = 0.16;
                     for (final node in _abujaNodes) {
-                      final d = math.hypot(node.rx - tapX, node.ry - tapY);
+                      final dx = node.rx - tapX;
+                      final dy = node.ry - tapY;
+                      final d = math.sqrt(dx * dx + dy * dy);
                       if (d < bestDist) {
                         bestDist = d;
                         nearest = node;
@@ -3662,82 +3664,4 @@ class _SideVehiclePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SideVehiclePainter oldDelegate) => oldDelegate.tierId != tierId;
-}
-
-class _TopDownCarPin extends StatelessWidget {
-  const _TopDownCarPin({required this.isSuv});
-
-  final bool isSuv;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _TopDownCarPainter(isSuv: isSuv),
-      size: Size(isSuv ? 22 : 18, isSuv ? 38 : 34),
-    );
-  }
-}
-
-class _TopDownCarPainter extends CustomPainter {
-  const _TopDownCarPainter({required this.isSuv});
-
-  final bool isSuv;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Shadow
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(1.5, 2.5, w, h),
-        const Radius.circular(6),
-      ),
-      Paint()..color = const Color(0x33000000),
-    );
-
-    // Car shell
-    final bodyColor = isSuv ? KonectaColors.primaryDark : Colors.white;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, w, h),
-        const Radius.circular(6),
-      ),
-      Paint()..color = bodyColor,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, w, h),
-        const Radius.circular(6),
-      ),
-      Paint()
-        ..color = KonectaColors.primaryDark.withAlpha(80)
-        ..strokeWidth = 1
-        ..style = PaintingStyle.stroke,
-    );
-
-    // Windshield & rear glass
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.16, h * 0.22, w * 0.68, h * 0.22),
-        const Radius.circular(2.5),
-      ),
-      Paint()..color = const Color(0xFF284658),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.18, h * 0.68, w * 0.64, h * 0.14),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFF284658),
-    );
-
-    // Headlights
-    canvas.drawCircle(Offset(w * 0.22, h * 0.06), 1.6, Paint()..color = const Color(0xFFFEF08A));
-    canvas.drawCircle(Offset(w * 0.78, h * 0.06), 1.6, Paint()..color = const Color(0xFFFEF08A));
-  }
-
-  @override
-  bool shouldRepaint(covariant _TopDownCarPainter oldDelegate) => oldDelegate.isSuv != isSuv;
 }
