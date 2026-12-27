@@ -1963,3 +1963,115 @@ a,
   cursor: pointer;
   box-shadow: 0 12px 26px rgba(217, 38, 38, 0.42);
 }
+
+
+/* ==================== ONBOARDING SCREEN (<dialog>) ==================== */
+.onboarding-dialog {
+  margin: auto;
+  inline-size: min(100vw, 420px);
+  block-size: min(100dvh, 760px);
+  max-inline-size: 100%;
+  max-block-size: 100dvh;
+  border: 0;
+  border-radius: 28px;
+  padding: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 24px 60px rgba(16, 40, 55, 0.25);
+}
+
+@media (max-width: 639px) {
+  .onboarding-dialog {
+    inline-size: 100vw;
+    block-size: 100dvh;
+    border-radius: 0;
+  }
+}
+
+.onboard-inner {
+  block-size: 100%;
+  padding: calc(1.25rem + env(safe-area-inset-top, 0px)) 1.5rem calc(1.75rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.onboard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.onboard-brand {
+  font-weight: 900;
+  font-size: 1rem;
+  color: var(--bg-emerald);
+  letter-spacing: 0.03em;
+}
+
+.onboard-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+}
+
+.onboard-icon-wrap {
+  inline-size: 124px;
+  block-size: 124px;
+  border-radius: 50%;
+  background: var(--bg-emerald-soft);
+  display: grid;
+  place-items: center;
+  font-size: 3.1rem;
+  margin-block-end: 0.5rem;
+}
+
+.onboard-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--bg-emerald);
+  background: var(--bg-subtle);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+}
+
+.onboard-stage h1 {
+  font-size: 1.55rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.onboard-body {
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  max-inline-size: 34ch;
+  margin: 0;
+}
+
+.onboard-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.onboard-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.onboard-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.onboard-dot.is-active {
+  inline-size: 24px;
+  background: var(--bg-emerald);
+}

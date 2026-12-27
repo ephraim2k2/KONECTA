@@ -1002,6 +1002,70 @@
       closeTopLayer(driverCallDialog);
       announce('Call ended');
     });
+
+    // Onboarding slides
+    const onboardDialog = document.getElementById('onboarding-dialog');
+    const onboardSlides = [
+      {
+        icon: '🚗',
+        tag: 'RIDE ABUJA',
+        title: 'Move across Abuja with ease',
+        body: 'Request Economy, Comfort, Premium, or SUV rides, see vehicles around you, and call or message your driver in-app.',
+      },
+      {
+        icon: '🛡️',
+        tag: 'EMERGENCY SOS',
+        title: '24/7 safety at your fingertips',
+        body: 'Trigger instant GPS escalation, use Silent SOS when speaking is unsafe, and cancel false alarms with your 4-digit PIN.',
+      },
+      {
+        icon: '🏨',
+        tag: 'STAY ABUJA',
+        title: 'Hotels, short-lets & dining',
+        body: 'Discover vetted Abuja hotels, furnished short-lets, restaurants, and lounges—with seamless ABV airport pickup.',
+      },
+    ];
+    let onboardIndex = 0;
+
+    const renderOnboardSlide = () => {
+      const slide = onboardSlides[onboardIndex];
+      document.getElementById('onboard-icon').textContent = slide.icon;
+      document.getElementById('onboard-tag').textContent = slide.tag;
+      document.getElementById('onboard-title').textContent = slide.title;
+      document.getElementById('onboard-body').textContent = slide.body;
+      document.getElementById('onboard-next-btn').textContent =
+        onboardIndex === onboardSlides.length - 1 ? 'Get Started' : 'Continue';
+      document.querySelectorAll('#onboard-dots .onboard-dot').forEach((dot, idx) => {
+        dot.classList.toggle('is-active', idx === onboardIndex);
+      });
+    };
+
+    const finishOnboarding = () => {
+      try {
+        localStorage.setItem('konecta_onboarded_v1', '1');
+      } catch (_) {}
+      closeTopLayer(onboardDialog);
+    };
+
+    document.getElementById('onboard-skip-btn').addEventListener('click', finishOnboarding);
+    document.getElementById('onboard-next-btn').addEventListener('click', () => {
+      if (onboardIndex < onboardSlides.length - 1) {
+        onboardIndex += 1;
+        renderOnboardSlide();
+      } else {
+        finishOnboarding();
+      }
+    });
+
+    try {
+      if (!localStorage.getItem('konecta_onboarded_v1')) {
+        renderOnboardSlide();
+        onboardDialog.showModal();
+      }
+    } catch (_) {
+      renderOnboardSlide();
+      onboardDialog.showModal();
+    }
     const appendDriverChat = (text) => {
       const clean = (text || '').trim();
       if (!clean) return;

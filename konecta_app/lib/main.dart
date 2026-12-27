@@ -307,7 +307,236 @@ class KonectaApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const KonectaShell(),
+      home: const _KonectaRoot(),
+    );
+  }
+}
+
+class _KonectaRoot extends StatefulWidget {
+  const _KonectaRoot();
+
+  @override
+  State<_KonectaRoot> createState() => _KonectaRootState();
+}
+
+class _KonectaRootState extends State<_KonectaRoot> {
+  bool _onboarded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_onboarded) {
+      return _OnboardingScreen(
+        onFinish: () => setState(() => _onboarded = true),
+      );
+    }
+    return const KonectaShell();
+  }
+}
+
+class _OnboardingSlide {
+  const _OnboardingSlide({
+    required this.tag,
+    required this.title,
+    required this.body,
+    required this.icon,
+    required this.accentColor,
+  });
+
+  final String tag;
+  final String title;
+  final String body;
+  final IconData icon;
+  final Color accentColor;
+}
+
+class _OnboardingScreen extends StatefulWidget {
+  const _OnboardingScreen({required this.onFinish});
+
+  final VoidCallback onFinish;
+
+  @override
+  State<_OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<_OnboardingScreen> {
+  final _controller = PageController();
+  int _page = 0;
+
+  static const _slides = [
+    _OnboardingSlide(
+      tag: 'RIDE ABUJA',
+      title: 'Move across Abuja with ease',
+      body:
+          'Request Economy, Comfort, Premium, or SUV rides, see vehicles around you, and call or message your driver in-app.',
+      icon: Icons.directions_car_rounded,
+      accentColor: KonectaColors.primary,
+    ),
+    _OnboardingSlide(
+      tag: 'EMERGENCY SOS',
+      title: '24/7 safety at your fingertips',
+      body:
+          'Trigger instant GPS escalation, use Silent SOS when speaking is unsafe, and cancel false alarms with your 4-digit PIN.',
+      icon: Icons.shield_rounded,
+      accentColor: KonectaColors.sos,
+    ),
+    _OnboardingSlide(
+      tag: 'STAY ABUJA',
+      title: 'Hotels, short-lets & dining',
+      body:
+          'Discover vetted Abuja hotels, furnished short-lets, restaurants, and lounges—with seamless ABV airport pickup.',
+      icon: Icons.hotel_rounded,
+      accentColor: KonectaColors.primaryDark,
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_page < _slides.length - 1) {
+      _controller.nextPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      widget.onFinish();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLast = _page == _slides.length - 1;
+    return Scaffold(
+      backgroundColor: KonectaColors.surface,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.circle, size: 10, color: KonectaColors.primary),
+                      SizedBox(width: 6),
+                      Text(
+                        'KONECTA',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                          color: KonectaColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextButton(
+                    onPressed: widget.onFinish,
+                    child: const Text(
+                      'Skip',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: KonectaColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: PageView.builder(
+                  controller: _controller,
+                  itemCount: _slides.length,
+                  onPageChanged: (index) => setState(() => _page = index),
+                  itemBuilder: (_, index) {
+                    final slide = _slides[index];
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 140,
+                          height: 140,
+                          decoration: BoxDecoration(
+                            color: slide.accentColor.withAlpha(22),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            slide.icon,
+                            size: 68,
+                            color: slide.accentColor,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: KonectaColors.pillNeutral,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            slide.tag,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: slide.accentColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          slide.title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            height: 1.2,
+                            fontWeight: FontWeight.w900,
+                            color: KonectaColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          slide.body,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            height: 1.5,
+                            color: KonectaColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_slides.length, (i) {
+                  final active = i == _page;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: active ? 24 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: active ? KonectaColors.primary : KonectaColors.border,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 22),
+              FilledButton(
+                onPressed: _next,
+                child: Text(isLast ? 'Get Started' : 'Continue'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

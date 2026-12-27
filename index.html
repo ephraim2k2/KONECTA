@@ -907,5 +907,31 @@
       <button type="button" class="call-end-btn" id="call-end-btn">End Call</button>
     </div>
   </dialog>
+
+  <!-- 7. Onboarding Screen -->
+  <dialog id="onboarding-dialog" class="onboarding-dialog" aria-labelledby="onboard-title" closedby="closerequest">
+    <div class="onboard-inner">
+      <div class="onboard-top">
+        <span class="onboard-brand">● KONECTA</span>
+        <button type="button" class="link-btn" id="onboard-skip-btn">Skip</button>
+      </div>
+      <div class="onboard-stage">
+        <div class="onboard-icon-wrap" id="onboard-icon" aria-hidden="true">🚗</div>
+        <span class="onboard-tag" id="onboard-tag">RIDE ABUJA</span>
+        <h1 id="onboard-title">Move across Abuja with ease</h1>
+        <p id="onboard-body" class="onboard-body">
+          Request Economy, Comfort, Premium, or SUV rides, see vehicles around you, and call or message your driver in-app.
+        </p>
+      </div>
+      <div class="onboard-footer">
+        <div class="onboard-dots" id="onboard-dots" aria-hidden="true">
+          <span class="onboard-dot is-active"></span>
+          <span class="onboard-dot"></span>
+          <span class="onboard-dot"></span>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="onboard-next-btn">Continue</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
