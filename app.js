@@ -282,6 +282,7 @@
     sos: 'Emergency SOS | KONECTA',
     stay: 'Stay Abuja | KONECTA',
     plans: 'Plans & Roadmap | KONECTA',
+    profile: 'Profile & Settings | KONECTA',
   };
 
   const switchView = (targetView) => {
@@ -326,6 +327,8 @@
     const info = modeLabels[state.accountMode];
     document.getElementById('header-account-pill').textContent = info.short;
     document.getElementById('ride-account-label').textContent = info.ride;
+    const profileTierChip = document.getElementById('profile-tier-chip');
+    if (profileTierChip) profileTierChip.textContent = info.short;
 
     const corpPayOption = document.getElementById('corp-pay-option');
     corpPayOption.hidden = state.accountMode !== 'corporate';
@@ -1066,15 +1069,76 @@
         const signupForm = document.getElementById('onboard-signup-form');
         if (!signupForm.reportValidity()) return;
         const fullName = document.getElementById('signup-name').value.trim();
+        const phone = document.getElementById('signup-phone').value.trim();
+        const email = document.getElementById('signup-email').value.trim();
         const mode = document.getElementById('signup-mode').value;
         state.accountMode = mode;
         state.activePlan = mode;
+        if (fullName) {
+          document.getElementById('profile-name-input').value = fullName;
+        }
+        if (phone) {
+          document.getElementById('profile-phone-input').value = phone;
+        }
+        if (email) {
+          document.getElementById('profile-email-input').value = email;
+        }
+        syncProfileCard();
         syncAccountUI();
         renderPackages();
         finishOnboarding();
         if (fullName) announce(`Welcome to KONECTA, ${fullName.split(' ')[0]}!`);
       }
     });
+
+    // Dark Mode + Profile Controls
+    const applyDarkTheme = (isDark) => {
+      document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+      const headerBtn = document.getElementById('theme-toggle-btn');
+      const profileToggle = document.getElementById('profile-dark-mode-toggle');
+      if (headerBtn) {
+        headerBtn.textContent = isDark ? '☀️' : '🌙';
+        headerBtn.setAttribute('aria-pressed', String(isDark));
+      }
+      if (profileToggle) profileToggle.checked = isDark;
+      try {
+        localStorage.setItem('konecta_dark_v1', isDark ? '1' : '0');
+      } catch (_) {}
+    };
+
+    const syncProfileCard = () => {
+      const name = document.getElementById('profile-name-input').value.trim() || 'Abuja Explorer';
+      const phone = document.getElementById('profile-phone-input').value.trim() || '+234 803 000 0000';
+      const email = document.getElementById('profile-email-input').value.trim();
+      const initials = name
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((s) => s[0].toUpperCase())
+        .join('') || 'K';
+      document.getElementById('profile-avatar-initials').textContent = initials;
+      document.getElementById('profile-display-name').textContent = name;
+      document.getElementById('profile-display-phone').textContent = phone;
+      document.getElementById('profile-display-email').textContent = email;
+    };
+
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      const currentlyDark = document.documentElement.dataset.theme === 'dark';
+      applyDarkTheme(!currentlyDark);
+    });
+    document.getElementById('profile-dark-mode-toggle').addEventListener('change', (e) => {
+      applyDarkTheme(e.target.checked);
+    });
+    document.getElementById('profile-edit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      syncProfileCard();
+      announce('Profile updated');
+    });
+
+    try {
+      applyDarkTheme(localStorage.getItem('konecta_dark_v1') === '1');
+    } catch (_) {}
+    syncProfileCard();
 
     try {
       if (!localStorage.getItem('konecta_onboarded_v1')) {

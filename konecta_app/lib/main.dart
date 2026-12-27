@@ -266,14 +266,22 @@ String formatNgn(int amount) {
   return '₦$buffer';
 }
 
-class KonectaApp extends StatelessWidget {
+class KonectaApp extends StatefulWidget {
   const KonectaApp({super.key});
+
+  @override
+  State<KonectaApp> createState() => _KonectaAppState();
+}
+
+class _KonectaAppState extends State<KonectaApp> {
+  bool _isDark = false;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'KONECTA',
       debugShowCheckedModeBanner: false,
+      themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -307,13 +315,54 @@ class KonectaApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const _KonectaRoot(),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          brightness: Brightness.dark,
+          seedColor: KonectaColors.primary,
+          primary: const Color(0xFF2896B8),
+          surface: const Color(0xFF132028),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF0B1419),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF132028),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          scrolledUnderElevation: 0.5,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF1B7694),
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(50),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF263B47), width: 1.2),
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 46),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+        ),
+      ),
+      home: _KonectaRoot(
+        isDark: _isDark,
+        onToggleDark: (v) => setState(() => _isDark = v),
+      ),
     );
   }
 }
 
 class _KonectaRoot extends StatefulWidget {
-  const _KonectaRoot();
+  const _KonectaRoot({required this.isDark, required this.onToggleDark});
+
+  final bool isDark;
+  final ValueChanged<bool> onToggleDark;
 
   @override
   State<_KonectaRoot> createState() => _KonectaRootState();
@@ -322,20 +371,31 @@ class _KonectaRoot extends StatefulWidget {
 class _KonectaRootState extends State<_KonectaRoot> {
   bool _onboarded = false;
   String _userName = 'Abuja Explorer';
+  String _userPhone = '+234 803 000 0000';
+  String _userEmail = '';
   AccountMode _initialMode = AccountMode.individual;
 
   @override
   Widget build(BuildContext context) {
     if (!_onboarded) {
       return _OnboardingScreen(
-        onFinish: (name, mode) => setState(() {
+        onFinish: (name, phone, email, mode) => setState(() {
           if (name.trim().isNotEmpty) _userName = name.trim();
+          if (phone.trim().isNotEmpty) _userPhone = phone.trim();
+          if (email.trim().isNotEmpty) _userEmail = email.trim();
           _initialMode = mode;
           _onboarded = true;
         }),
       );
     }
-    return KonectaShell(initialName: _userName, initialMode: _initialMode);
+    return KonectaShell(
+      initialName: _userName,
+      initialPhone: _userPhone,
+      initialEmail: _userEmail,
+      initialMode: _initialMode,
+      isDark: widget.isDark,
+      onToggleDark: widget.onToggleDark,
+    );
   }
 }
 
@@ -358,7 +418,7 @@ class _OnboardingSlide {
 class _OnboardingScreen extends StatefulWidget {
   const _OnboardingScreen({required this.onFinish});
 
-  final void Function(String fullName, AccountMode mode) onFinish;
+  final void Function(String fullName, String phone, String email, AccountMode mode) onFinish;
 
   @override
   State<_OnboardingScreen> createState() => _OnboardingScreenState();
@@ -424,7 +484,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
         setState(() => _formError = 'Please enter your name and phone number to sign up.');
         return;
       }
-      widget.onFinish(name, _selectedMode);
+      widget.onFinish(name, phone, _emailController.text.trim(), _selectedMode);
     }
   }
 
@@ -457,7 +517,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                     ],
                   ),
                   TextButton(
-                    onPressed: () => widget.onFinish('', _selectedMode),
+                    onPressed: () => widget.onFinish('', '', '', _selectedMode),
                     child: const Text(
                       'Skip',
                       style: TextStyle(
@@ -672,11 +732,19 @@ class KonectaShell extends StatefulWidget {
   const KonectaShell({
     super.key,
     this.initialName = 'Abuja Explorer',
+    this.initialPhone = '+234 803 000 0000',
+    this.initialEmail = '',
     this.initialMode = AccountMode.individual,
+    this.isDark = false,
+    this.onToggleDark,
   });
 
   final String initialName;
+  final String initialPhone;
+  final String initialEmail;
   final AccountMode initialMode;
+  final bool isDark;
+  final ValueChanged<bool>? onToggleDark;
 
   @override
   State<KonectaShell> createState() => _KonectaShellState();
@@ -693,6 +761,9 @@ class _KonectaShellState extends State<KonectaShell> {
 
   final _pickupController = TextEditingController(text: 'Wuse II — Aminu Kano');
   final _destController = TextEditingController(text: 'Transcorp Hilton');
+  late final TextEditingController _profileNameController;
+  late final TextEditingController _profilePhoneController;
+  late final TextEditingController _profileEmailController;
   String _rideFilter = 'recommended'; // recommended | faster | cheaper
   String _selectedTierId = 'comfort';
   String _paymentMethod = 'Card';
@@ -706,12 +777,18 @@ class _KonectaShellState extends State<KonectaShell> {
   void initState() {
     super.initState();
     _accountMode = widget.initialMode;
+    _profileNameController = TextEditingController(text: widget.initialName);
+    _profilePhoneController = TextEditingController(text: widget.initialPhone);
+    _profileEmailController = TextEditingController(text: widget.initialEmail);
   }
 
   @override
   void dispose() {
     _pickupController.dispose();
     _destController.dispose();
+    _profileNameController.dispose();
+    _profilePhoneController.dispose();
+    _profileEmailController.dispose();
     super.dispose();
   }
 
@@ -1134,17 +1211,19 @@ class _KonectaShellState extends State<KonectaShell> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = Theme.of(context).colorScheme.surface;
     final screens = [
       _buildHomeScreen(),
       _buildRideScreen(),
       _buildStayScreen(),
-      _buildPlansScreen(),
+      _buildProfileScreen(),
     ];
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const Row(
+        title: Row(
           children: [
             Text(
               'KONECTA',
@@ -1152,23 +1231,28 @@ class _KonectaShellState extends State<KonectaShell> {
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.4,
-                color: KonectaColors.textPrimary,
+                color: isDark ? Colors.white : KonectaColors.textPrimary,
               ),
             ),
-            SizedBox(width: 6),
-            Icon(Icons.circle, size: 7, color: KonectaColors.primary),
-            SizedBox(width: 6),
+            const SizedBox(width: 6),
+            const Icon(Icons.circle, size: 7, color: KonectaColors.primary),
+            const SizedBox(width: 6),
             Text(
               'Abuja',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: KonectaColors.textMuted,
+                color: isDark ? Colors.white70 : KonectaColors.textMuted,
               ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+            onPressed: () => widget.onToggleDark?.call(!widget.isDark),
+            icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: InkWell(
@@ -1177,19 +1261,21 @@ class _KonectaShellState extends State<KonectaShell> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: KonectaColors.pillNeutral,
+                  color: isDark ? const Color(0xFF1D303A) : KonectaColors.pillNeutral,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: KonectaColors.border),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF2B424F) : KonectaColors.border,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       _accountLabel,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: KonectaColors.textPrimary,
+                        color: isDark ? Colors.white : KonectaColors.textPrimary,
                       ),
                     ),
                     const SizedBox(width: 2),
@@ -1217,7 +1303,7 @@ class _KonectaShellState extends State<KonectaShell> {
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(),
         notchMargin: 7,
-        color: KonectaColors.surface,
+        color: cardBg,
         elevation: 8,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1226,7 +1312,7 @@ class _KonectaShellState extends State<KonectaShell> {
             _navItem(icon: Icons.directions_car_rounded, label: 'Ride', index: 1),
             const SizedBox(width: 48),
             _navItem(icon: Icons.hotel_rounded, label: 'Stay', index: 2),
-            _navItem(icon: Icons.verified_user_rounded, label: 'Plans', index: 3),
+            _navItem(icon: Icons.person_rounded, label: 'Profile', index: 3),
           ],
         ),
       ),
@@ -1311,7 +1397,7 @@ class _KonectaShellState extends State<KonectaShell> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Welcome, ${widget.initialName.split(' ').first}',
+                'Welcome, ${(_profileNameController.text.trim().isEmpty ? widget.initialName : _profileNameController.text.trim()).split(' ').first}',
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -2158,14 +2244,191 @@ class _KonectaShellState extends State<KonectaShell> {
     );
   }
 
-  // -------------------- PLANS & ROADMAP SCREEN --------------------
-  Widget _buildPlansScreen() {
+  // -------------------- PROFILE, DARK MODE & PLANS SCREEN --------------------
+  Widget _buildProfileScreen() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = Theme.of(context).colorScheme.surface;
+    final borderColor = isDark ? const Color(0xFF233844) : KonectaColors.border;
+    final fieldFill = isDark ? const Color(0xFF1A2B35) : KonectaColors.background;
+    final displayName = _profileNameController.text.trim().isEmpty
+        ? 'Abuja Explorer'
+        : _profileNameController.text.trim();
+    final initials = displayName
+        .split(' ')
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
       children: [
         const Text(
-          'Plans & Roadmap',
+          'Profile & Settings',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 12),
+
+        // User Profile Summary Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: KonectaColors.primary,
+                child: Text(
+                  initials.isEmpty ? 'K' : initials,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      _profilePhoneController.text.trim().isEmpty
+                          ? '+234 803 000 0000'
+                          : _profilePhoneController.text.trim(),
+                      style: const TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
+                    ),
+                    if (_profileEmailController.text.trim().isNotEmpty)
+                      Text(
+                        _profileEmailController.text.trim(),
+                        style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: KonectaColors.primarySoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  _accountLabel,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: KonectaColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Dark Mode Toggle Card
+        Container(
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: SwitchListTile(
+            secondary: Icon(
+              widget.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              color: KonectaColors.primary,
+            ),
+            title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(
+              widget.isDark ? 'Dark theme enabled' : 'Light theme enabled',
+              style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+            ),
+            value: widget.isDark,
+            onChanged: (v) => widget.onToggleDark?.call(v),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Edit Profile Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Edit Profile',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _profileNameController,
+                decoration: InputDecoration(
+                  labelText: 'Full name',
+                  filled: true,
+                  fillColor: fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _profilePhoneController,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: 'Phone number',
+                  filled: true,
+                  fillColor: fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _profileEmailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: 'Email',
+                  filled: true,
+                  fillColor: fieldFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  setState(() {});
+                  _showToast('Profile updated');
+                },
+                child: const Text('Save Profile'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        const Text(
+          'Shield Plans & Safety',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         SegmentedButton<bool>(
@@ -2186,15 +2449,12 @@ class _KonectaShellState extends State<KonectaShell> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: KonectaColors.surface,
+              color: cardColor,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: selected ? KonectaColors.primary : KonectaColors.border,
+                color: selected ? KonectaColors.primary : borderColor,
                 width: selected ? 1.8 : 1,
               ),
-              boxShadow: const [
-                BoxShadow(color: Color(0x06102837), blurRadius: 12, offset: Offset(0, 4)),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

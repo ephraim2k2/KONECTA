@@ -55,6 +55,7 @@
         </button>
 
         <div class="header-right">
+          <button type="button" class="icon-theme-btn" id="theme-toggle-btn" aria-label="Toggle dark mode" aria-pressed="false">🌙</button>
           <button type="button" class="account-chip-btn" id="open-account-sheet-btn" aria-label="Switch account profile">
             <span id="header-account-pill">Individual</span>
             <span aria-hidden="true">▾</span>
@@ -687,6 +688,59 @@
           </section>
         </div>
       </section>
+      <!-- ==================== PROFILE VIEW ==================== -->
+      <section id="view-profile" class="app-view" aria-labelledby="profile-heading" hidden>
+        <div class="mobile-stack">
+          <div class="mobile-view-title">
+            <div>
+              <span class="division-tag">Account</span>
+              <h1 id="profile-heading">Profile &amp; Settings</h1>
+            </div>
+          </div>
+
+          <div class="mobile-card profile-summary-card">
+            <div class="profile-avatar" id="profile-avatar-initials" aria-hidden="true">K</div>
+            <div class="profile-summary-info">
+              <strong id="profile-display-name">Abuja Explorer</strong>
+              <span id="profile-display-phone" class="small-muted">+234 803 000 0000</span>
+              <span id="profile-display-email" class="small-muted"></span>
+            </div>
+            <span class="eta-chip" id="profile-tier-chip">Individual</span>
+          </div>
+
+          <div class="mobile-card">
+            <label class="toggle-list-row" for="profile-dark-mode-toggle">
+              <span>
+                <strong>Dark Mode</strong>
+                <small>Switch between light and dark appearance</small>
+              </span>
+              <input type="checkbox" id="profile-dark-mode-toggle" class="ios-switch">
+            </label>
+          </div>
+
+          <form id="profile-edit-form" class="mobile-card mobile-form-stack">
+            <h2>Edit Profile</h2>
+            <div class="field-group">
+              <label for="profile-name-input">Full name</label>
+              <input type="text" id="profile-name-input" autocomplete="name" value="Abuja Explorer" required>
+            </div>
+            <div class="field-group">
+              <label for="profile-phone-input">Phone number</label>
+              <input type="tel" id="profile-phone-input" autocomplete="tel" value="+234 803 000 0000" required>
+            </div>
+            <div class="field-group">
+              <label for="profile-email-input">Email</label>
+              <input type="email" id="profile-email-input" autocomplete="email" placeholder="you@example.com">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save Profile</button>
+          </form>
+
+          <div class="two-btn-row">
+            <button type="button" class="btn btn-secondary btn-block" data-view-target="plans">Plans &amp; Shield</button>
+            <button type="button" class="btn btn-ghost btn-block" data-view-target="sos">SOS Settings</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Native-feel Mobile Bottom Tab Bar with Raised Center SOS -->
@@ -706,9 +760,9 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12"/><path d="M3 14h18"/><path d="M7 10h3"/></svg>
         <span>Stay</span>
       </button>
-      <button type="button" class="mobile-tab" data-view-target="plans">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3.5v6c0 4.5-3.4 8.4-8 9.5-4.6-1.1-8-5-8-9.5v-6L12 3z"/></svg>
-        <span>Plans</span>
+      <button type="button" class="mobile-tab" data-view-target="profile">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.5 4.8-5 8-5s6.2 1.5 8 5" stroke-linecap="round"/></svg>
+        <span>Profile</span>
       </button>
       <div class="home-indicator-wrap" aria-hidden="true">
         <span class="home-indicator"></span>
