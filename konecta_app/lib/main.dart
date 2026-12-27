@@ -593,6 +593,208 @@ class _KonectaShellState extends State<KonectaShell> {
     );
   }
 
+  void _openDriverChatSheet() {
+    final msgController = TextEditingController();
+    final messages = <Map<String, String>>[
+      {'from': 'driver', 'text': 'Hello! I accepted your ride and I am on my way.'},
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: KonectaColors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          void sendText(String text) {
+            final trimmed = text.trim();
+            if (trimmed.isEmpty) return;
+            setSheetState(() {
+              messages.add({'from': 'me', 'text': trimmed});
+            });
+            msgController.clear();
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                0,
+                18,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 20,
+                        backgroundColor: KonectaColors.primarySoft,
+                        child: Icon(Icons.person_rounded, color: KonectaColors.primary),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Musa Ibrahim',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              'White Toyota Camry · ABJ-482-KW',
+                              style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openDriverCallSheet();
+                        },
+                        icon: const Icon(Icons.call_rounded, color: KonectaColors.primary),
+                        tooltip: 'Call driver',
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 20, color: KonectaColors.border),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: messages.length,
+                      itemBuilder: (_, i) {
+                        final isMe = messages[i]['from'] == 'me';
+                        return Align(
+                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isMe ? KonectaColors.primary : KonectaColors.background,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              messages[i]['text'] ?? '',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: isMe ? Colors.white : KonectaColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final quick in [
+                          "I'm at the gate",
+                          'Call me when outside',
+                          'On my way out',
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: _pillChip(quick, false, () => sendText(quick)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: msgController,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: sendText,
+                          decoration: InputDecoration(
+                            hintText: 'Message Musa...',
+                            filled: true,
+                            fillColor: KonectaColors.background,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(backgroundColor: KonectaColors.primary),
+                        onPressed: () => sendText(msgController.text),
+                        icon: const Icon(Icons.send_rounded),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openDriverCallSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: KonectaColors.primaryDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircleAvatar(
+                radius: 36,
+                backgroundColor: Colors.white12,
+                child: Icon(Icons.person_rounded, color: Colors.white, size: 38),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Musa Ibrahim',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Calling via KONECTA Masked Number · +234 803 ••• 4820',
+                style: TextStyle(fontSize: 12.5, color: Colors.white70),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: KonectaColors.sos,
+                  minimumSize: const Size(180, 50),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showToast('Call ended');
+                },
+                icon: const Icon(Icons.call_end_rounded),
+                label: const Text('End Call'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final screens = [
@@ -1111,20 +1313,33 @@ class _KonectaShellState extends State<KonectaShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Musa Ibrahim',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          Row(
+                            children: [
+                              const Text(
+                                'Musa Ibrahim',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 6),
+                              if (_driverAccepted)
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                  color: KonectaColors.primary,
+                                ),
+                            ],
                           ),
                           const Text(
-                            'White Toyota Camry · ABJ-482',
+                            '★ 4.92 (1,240 trips) · White Toyota Camry',
                             style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _driverAccepted ? 'Driver on the way · 4 mins' : '4 mins · 1.2 km away',
+                            _driverAccepted
+                                ? 'ABJ-482-KW · Arriving in 4 mins'
+                                : '4 mins · 1.2 km away',
                             style: const TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: KonectaColors.primary,
                             ),
                           ),
@@ -1169,7 +1384,7 @@ class _KonectaShellState extends State<KonectaShell> {
                         child: FilledButton(
                           onPressed: () {
                             setState(() => _driverAccepted = true);
-                            _showToast('Ride confirmed with Musa Ibrahim');
+                            _showToast('Musa accepted your ride');
                           },
                           child: const Text('Accept'),
                         ),
@@ -1177,19 +1392,43 @@ class _KonectaShellState extends State<KonectaShell> {
                     ],
                   )
                 else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Column(
                     children: [
-                      const Text(
-                        'Trip active in Abuja',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: KonectaColors.primary),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _openDriverChatSheet,
+                              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                              label: const Text('Message'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _openDriverCallSheet,
+                              icon: const Icon(Icons.call_rounded, size: 18),
+                              label: const Text('Call Driver'),
+                            ),
+                          ),
+                        ],
                       ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          _locatingDriver = false;
-                          _driverAccepted = false;
-                        }),
-                        child: const Text('Cancel'),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Verified KONECTA Partner · Trip Active',
+                            style: TextStyle(fontSize: 11.5, color: KonectaColors.textMuted),
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _locatingDriver = false;
+                              _driverAccepted = false;
+                            }),
+                            child: const Text('Cancel Ride'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

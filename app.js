@@ -449,15 +449,18 @@
   const renderActiveTrip = () => {
     const tripCard = document.getElementById('active-trip-card');
     const driversCard = document.getElementById('nearby-drivers-card');
+    const bookingForm = document.getElementById('ride-booking-form');
 
     if (!state.activeTrip) {
       tripCard.hidden = true;
       driversCard.hidden = false;
+      if (bookingForm) bookingForm.hidden = false;
       return;
     }
 
     tripCard.hidden = false;
     driversCard.hidden = true;
+    if (bookingForm) bookingForm.hidden = true;
 
     const stages = [
       { pill: 'Driver En Route', eta: '4m', progress: 25 },
@@ -927,6 +930,35 @@
       state.activeTrip.stageIndex = Math.min(3, state.activeTrip.stageIndex + 1);
       renderActiveTrip();
       announce('Updated ride stage.');
+    });
+
+    const driverChatDialog = document.getElementById('driver-chat-dialog');
+    document.getElementById('message-driver-btn').addEventListener('click', () => {
+      if (state.activeTrip) {
+        document.getElementById('driver-chat-title').textContent = state.activeTrip.driver.name;
+      }
+      driverChatDialog.showModal();
+    });
+    document.getElementById('close-driver-chat-btn').addEventListener('click', () => closeTopLayer(driverChatDialog));
+    document.getElementById('call-driver-btn').addEventListener('click', () => {
+      const name = state.activeTrip ? state.activeTrip.driver.name : 'Driver';
+      announce(`Calling ${name} via KONECTA masked line…`);
+    });
+    const appendDriverChat = (text) => {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      const li = document.createElement('li');
+      li.textContent = `You: ${clean}`;
+      document.getElementById('driver-chat-log').appendChild(li);
+    };
+    document.getElementById('driver-chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('driver-chat-input');
+      appendDriverChat(input.value);
+      input.value = '';
+    });
+    document.querySelectorAll('[data-driver-quick-msg]').forEach((btn) => {
+      btn.addEventListener('click', () => appendDriverChat(btn.dataset.driverQuickMsg));
     });
 
     document.getElementById('cancel-ride-btn').addEventListener('click', () => {

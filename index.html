@@ -270,6 +270,10 @@
               </div>
             </div>
             <progress id="trip-progress-bar" value="25" max="100" aria-label="Ride progress"></progress>
+            <div class="two-btn-row">
+              <button type="button" class="btn btn-secondary btn-sm btn-block" id="message-driver-btn">Message Driver</button>
+              <button type="button" class="btn btn-primary btn-sm btn-block" id="call-driver-btn">Call Driver</button>
+            </div>
             <div class="trip-action-row">
               <button type="button" class="btn btn-secondary btn-sm" id="advance-trip-btn">Next Stage</button>
               <button type="button" class="btn btn-ghost btn-sm" id="rate-driver-btn">Rate</button>
@@ -840,6 +844,32 @@
         <button type="submit" class="btn btn-primary btn-block">Submit</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 5. Driver Chat Bottom Sheet -->
+  <dialog id="driver-chat-dialog" class="bottom-sheet" aria-labelledby="driver-chat-title" closedby="any">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <span class="dialog-eyebrow">Verified KONECTA Driver</span>
+        <h1 id="driver-chat-title">Musa Ibrahim</h1>
+      </div>
+      <button type="button" class="icon-close-btn" id="close-driver-chat-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body">
+      <ul id="driver-chat-log" class="updates-log">
+        <li>Driver: Hello! I accepted your ride and I am on my way.</li>
+      </ul>
+      <div class="h-scroll-chips">
+        <button type="button" class="chip-btn" data-driver-quick-msg="I'm at the gate">I'm at the gate</button>
+        <button type="button" class="chip-btn" data-driver-quick-msg="Call me when outside">Call me when outside</button>
+        <button type="button" class="chip-btn" data-driver-quick-msg="On my way out">On my way out</button>
+      </div>
+      <form id="driver-chat-form" class="inline-input-row">
+        <input type="text" id="driver-chat-input" placeholder="Message driver..." required>
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </form>
+    </div>
   </dialog>
 </body>
 </html>
