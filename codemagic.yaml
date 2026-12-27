@@ -54,3 +54,25 @@ workflows:
           cp -r build/ios/iphoneos/Runner.app Payload.app 2>/dev/null || true
     artifacts:
       - build/ios/iphoneos/*.app
+
+
+  konecta-driver-android:
+    name: KONECTA Driver Android Build
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    working_directory: konecta_driver_app
+    environment:
+      flutter: stable
+    scripts:
+      - name: Generate Driver Android project files
+        script: |
+          rm -rf android
+          flutter create . --org com.konecta.driver --platforms android
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze Dart code
+        script: flutter analyze --no-fatal-infos
+      - name: Build Driver Android APK (release)
+        script: flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
