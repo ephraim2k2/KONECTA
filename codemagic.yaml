@@ -10,13 +10,11 @@ workflows:
     working_directory: konecta_app
     environment:
       flutter: stable
-      java: 17
     scripts:
-      - name: Generate Android project files if missing
+      - name: Generate Android project files for Codemagic Flutter version
         script: |
-          if [ ! -d "android" ]; then
-            flutter create . --org com.konecta.app --platforms android
-          fi
+          rm -rf android
+          flutter create . --org com.konecta.app --platforms android
       - name: Get packages
         script: flutter pub get
       - name: Analyze Dart code
