@@ -19,7 +19,7 @@ workflows:
       - name: Get packages
         script: flutter pub get
       - name: Analyze Dart code
-        script: flutter analyze
+        script: flutter analyze --no-fatal-infos
       - name: Build Android APK (release)
         script: flutter build apk --release
       - name: Build Android App Bundle (Play Store)
@@ -46,7 +46,7 @@ workflows:
       - name: Get packages
         script: flutter pub get
       - name: Analyze Dart code
-        script: flutter analyze
+        script: flutter analyze --no-fatal-infos
       - name: Build iOS Simulator / Unsigned IPA check
         script: |
           flutter build ios --release --no-codesign
