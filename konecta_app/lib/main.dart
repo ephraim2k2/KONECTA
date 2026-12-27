@@ -1870,7 +1870,7 @@ class _KonectaShellState extends State<KonectaShell> {
           const SizedBox(height: 14),
         ],
 
-        // Live Abuja Map View with nearby animated vehicles & route
+        // Live Abuja Map View with nearby animated vehicles & interactive route
         _AbujaMapView(
           pickupLabel: _pickupController.text,
           destinationLabel: _destController.text.isEmpty
@@ -1878,6 +1878,10 @@ class _KonectaShellState extends State<KonectaShell> {
               : _destController.text,
           locating: _locatingDriver,
           driverAccepted: _driverAccepted,
+          onSelectDestination: (district) {
+            setState(() => _destController.text = district);
+            _showToast('Destination set to $district');
+          },
           onCenterTap: () => _showToast('Centered on Wuse II, Abuja'),
         ),
         const SizedBox(height: 16),
@@ -2696,12 +2700,30 @@ class _MapVehicle {
   final double phase;
 }
 
+class _AbujaDistrictNode {
+  const _AbujaDistrictNode(this.name, this.rx, this.ry);
+  final String name;
+  final double rx;
+  final double ry;
+}
+
+const _abujaNodes = [
+  _AbujaDistrictNode('Wuse II', 0.36, 0.56),
+  _AbujaDistrictNode('Maitama', 0.68, 0.22),
+  _AbujaDistrictNode('CBD', 0.56, 0.54),
+  _AbujaDistrictNode('Asokoro', 0.80, 0.68),
+  _AbujaDistrictNode('Jabi', 0.20, 0.42),
+  _AbujaDistrictNode('Garki', 0.58, 0.78),
+  _AbujaDistrictNode('Abuja Airport (ABV)', 0.14, 0.84),
+];
+
 class _AbujaMapView extends StatefulWidget {
   const _AbujaMapView({
     required this.pickupLabel,
     required this.destinationLabel,
     required this.locating,
     required this.driverAccepted,
+    required this.onSelectDestination,
     required this.onCenterTap,
   });
 
@@ -2709,13 +2731,15 @@ class _AbujaMapView extends StatefulWidget {
   final String destinationLabel;
   final bool locating;
   final bool driverAccepted;
+  final ValueChanged<String> onSelectDestination;
   final VoidCallback onCenterTap;
 
   @override
   State<_AbujaMapView> createState() => _AbujaMapViewState();
 }
 
-class _AbujaMapViewState extends State<_AbujaMapView> {
+class _AbujaMapViewState extends State<_AbujaMapView>
+    with SingleTickerProviderStateMixin {
   static const _vehicles = [
     _MapVehicle(baseX: 0.24, baseY: 0.42, angle: 0.45, isSuv: false, driftAmp: 0.035, phase: 0.0),
     _MapVehicle(baseX: 0.62, baseY: 0.36, angle: -0.6, isSuv: true, driftAmp: 0.04, phase: 1.4),
@@ -2724,39 +2748,50 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
     _MapVehicle(baseX: 0.48, baseY: 0.22, angle: 0.9, isSuv: true, driftAmp: 0.025, phase: 5.0),
   ];
 
-  Timer? _timer;
-  double _tick = 0;
+  late final AnimationController _controller;
+  final _transformController = TransformationController();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 120), (_) {
-      if (mounted) {
-        setState(() => _tick += 0.1);
-      }
-    });
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    )..repeat();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _controller.dispose();
+    _transformController.dispose();
     super.dispose();
+  }
+
+  Offset _destFraction() {
+    final lower = widget.destinationLabel.toLowerCase();
+    for (final node in _abujaNodes) {
+      if (lower.contains(node.name.toLowerCase().split(' ').first)) {
+        return Offset(node.rx, node.ry);
+      }
+    }
+    return const Offset(0.68, 0.22); // Default Maitama
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusText = widget.driverAccepted
         ? 'Driver approaching · 4 mins'
         : widget.locating
             ? 'Locating driver nearby…'
-            : '${_vehicles.length} vehicles nearby';
+            : '${_vehicles.length} cars nearby · Tap district';
 
     return Container(
       height: 290,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: KonectaColors.border),
+        border: Border.all(color: isDark ? const Color(0xFF233844) : KonectaColors.border),
         boxShadow: const [
           BoxShadow(color: Color(0x12102837), blurRadius: 18, offset: Offset(0, 6)),
         ],
@@ -2765,35 +2800,47 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
         builder: (context, constraints) {
           final w = constraints.maxWidth;
           final h = constraints.maxHeight;
-          final radarScale = widget.locating ? (0.85 + 0.2 * math.sin(_tick * 2.2)) : 1.0;
+          final destFrac = _destFraction();
 
           return Stack(
             children: [
-              // Stylized Abuja map base + route polyline
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _AbujaMapPainter(
-                    showRadar: widget.locating || !widget.driverAccepted,
-                    radarScale: radarScale,
+              // Interactive pan/zoom map canvas (60fps GPU repaint, zero widget rebuilds)
+              InteractiveViewer(
+                transformationController: _transformController,
+                minScale: 1.0,
+                maxScale: 2.4,
+                child: GestureDetector(
+                  onTapUp: (details) {
+                    final tapX = details.localPosition.dx / w;
+                    final tapY = details.localPosition.dy / h;
+                    _AbujaDistrictNode? nearest;
+                    var bestDist = 0.16;
+                    for (final node in _abujaNodes) {
+                      final d = math.hypot(node.rx - tapX, node.ry - tapY);
+                      if (d < bestDist) {
+                        bestDist = d;
+                        nearest = node;
+                      }
+                    }
+                    if (nearest != null) {
+                      widget.onSelectDestination(nearest.name);
+                    }
+                  },
+                  child: SizedBox(
+                    width: w,
+                    height: h,
+                    child: CustomPaint(
+                      painter: _AbujaMapPainter(
+                        repaint: _controller,
+                        isDark: isDark,
+                        showRadar: widget.locating || !widget.driverAccepted,
+                        destFraction: destFrac,
+                        vehicles: _vehicles,
+                      ),
+                    ),
                   ),
                 ),
               ),
-
-              // Nearby animated vehicles
-              ..._vehicles.map((v) {
-                final dx = math.cos(_tick + v.phase) * v.driftAmp;
-                final dy = math.sin(_tick * 0.8 + v.phase) * (v.driftAmp * 0.7);
-                final left = (v.baseX + dx) * w - 14;
-                final top = (v.baseY + dy) * h - 14;
-                return Positioned(
-                  left: left,
-                  top: top,
-                  child: Transform.rotate(
-                    angle: v.angle + math.sin(_tick + v.phase) * 0.12,
-                    child: _TopDownCarPin(isSuv: v.isSuv),
-                  ),
-                );
-              }),
 
               // Destination pin & dark navy callout chip (top right)
               Positioned(
@@ -2838,7 +2885,9 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xF2FFFFFF),
+                    color: isDark
+                        ? const Color(0xEB132028)
+                        : const Color(0xF2FFFFFF),
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: const [
                       BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
@@ -2858,10 +2907,10 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                       const SizedBox(width: 6),
                       Text(
                         statusText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: KonectaColors.textPrimary,
+                          color: isDark ? Colors.white : KonectaColors.textPrimary,
                         ),
                       ),
                     ],
@@ -2869,26 +2918,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                 ),
               ),
 
-              // User pickup marker (center-ish)
-              Positioned(
-                left: w * 0.36 - 17,
-                top: h * 0.56 - 17,
-                child: Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: KonectaColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x330A485E), blurRadius: 10, offset: Offset(0, 3)),
-                    ],
-                  ),
-                  child: const Icon(Icons.navigation_rounded, color: Colors.white, size: 16),
-                ),
-              ),
-
-              // White Pick up point callout
+              // Pick up point callout
               Positioned(
                 left: 14,
                 bottom: 14,
@@ -2896,7 +2926,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                   constraints: const BoxConstraints(maxWidth: 205),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: isDark ? const Color(0xFF132028) : Colors.white,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: const [
                       BoxShadow(color: Color(0x20000000), blurRadius: 10, offset: Offset(0, 4)),
@@ -2913,10 +2943,10 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                         widget.pickupLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: KonectaColors.textPrimary,
+                          color: isDark ? Colors.white : KonectaColors.textPrimary,
                         ),
                       ),
                     ],
@@ -2924,26 +2954,29 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                 ),
               ),
 
-              // Circular center-on-me button (bottom right)
+              // Circular center-on-me button (resets pan/zoom smoothly)
               Positioned(
                 right: 14,
                 bottom: 14,
                 child: InkWell(
-                  onTap: widget.onCenterTap,
+                  onTap: () {
+                    _transformController.value = Matrix4.identity();
+                    widget.onCenterTap();
+                  },
                   customBorder: const CircleBorder(),
                   child: Container(
                     width: 42,
                     height: 42,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF132028) : Colors.white,
                       shape: BoxShape.circle,
-                      boxShadow: [
+                      boxShadow: const [
                         BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)),
                       ],
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.my_location_rounded,
-                      color: KonectaColors.primary,
+                      color: isDark ? const Color(0xFF7DD3FC) : KonectaColors.primary,
                       size: 20,
                     ),
                   ),
@@ -2958,24 +2991,35 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
 }
 
 class _AbujaMapPainter extends CustomPainter {
-  const _AbujaMapPainter({required this.showRadar, required this.radarScale});
+  _AbujaMapPainter({
+    required this.repaint,
+    required this.isDark,
+    required this.showRadar,
+    required this.destFraction,
+    required this.vehicles,
+  }) : super(repaint: repaint);
 
+  final Animation<double> repaint;
+  final bool isDark;
   final bool showRadar;
-  final double radarScale;
+  final Offset destFraction;
+  final List<_MapVehicle> vehicles;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    final t = repaint.value * math.pi * 2;
 
     // Base map land
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFFECEFE9),
+      Paint()..color = isDark ? const Color(0xFF121E25) : const Color(0xFFECEFE9),
     );
 
     // Park blocks
-    final parkPaint = Paint()..color = const Color(0xFFD5E6D4);
+    final parkPaint = Paint()
+      ..color = isDark ? const Color(0xFF172D27) : const Color(0xFFD5E6D4);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(w * 0.04, h * 0.16, w * 0.24, h * 0.22),
@@ -2993,7 +3037,7 @@ class _AbujaMapPainter extends CustomPainter {
 
     // Secondary street grid
     final streetPaint = Paint()
-      ..color = Colors.white
+      ..color = isDark ? const Color(0xFF20333E) : Colors.white
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -3005,78 +3049,129 @@ class _AbujaMapPainter extends CustomPainter {
 
     // Main Abuja arterial highway
     final highwayPaint = Paint()
-      ..color = const Color(0xFFFBFBFB)
+      ..color = isDark ? const Color(0xFF2A4250) : const Color(0xFFFBFBFB)
       ..strokeWidth = 11
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     canvas.drawLine(Offset(w * 0.08, h * 0.92), Offset(w * 0.88, h * 0.1), highwayPaint);
 
-    // District labels
-    void drawLabel(String text, double x, double y) {
+    // District labels & tap targets
+    for (final node in _abujaNodes) {
+      final pos = Offset(w * node.rx, h * node.ry);
+      canvas.drawCircle(
+        pos,
+        3.5,
+        Paint()..color = isDark ? const Color(0xFF4D7285) : const Color(0xFF8FA199),
+      );
       final tp = TextPainter(
         text: TextSpan(
-          text: text,
-          style: const TextStyle(
-            fontSize: 9.5,
+          text: node.name.toUpperCase(),
+          style: TextStyle(
+            fontSize: 9,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF7A8B84),
-            letterSpacing: 0.7,
+            color: isDark ? const Color(0xFF8AA4B3) : const Color(0xFF6B7E77),
+            letterSpacing: 0.6,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(x, y));
+      tp.paint(canvas, Offset(pos.dx + 6, pos.dy - 6));
     }
 
-    drawLabel('MAITAMA', w * 0.42, h * 0.09);
-    drawLabel('WUSE II', w * 0.12, h * 0.52);
-    drawLabel('CBD', w * 0.56, h * 0.55);
-    drawLabel('ASOKORO', w * 0.76, h * 0.72);
-
     // Soft radar pulse ring around pickup
+    final pickupCenter = Offset(w * 0.36, h * 0.56);
     if (showRadar) {
-      final center = Offset(w * 0.36, h * 0.56);
+      final pulse = 0.85 + 0.18 * math.sin(t * 2);
       canvas.drawCircle(
-        center,
-        58 * radarScale,
+        pickupCenter,
+        54 * pulse,
         Paint()..color = const Color(0x1A0A485E),
       );
       canvas.drawCircle(
-        center,
-        58 * radarScale,
+        pickupCenter,
+        54 * pulse,
         Paint()
-          ..color = const Color(0x400A485E)
+          ..color = const Color(0x402896B8)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
     }
 
-    // Active route polyline (pickup -> destination)
+    // Live route polyline (pickup -> selected destination)
+    final destCenter = Offset(w * destFraction.dx, h * destFraction.dy);
+    final midPoint = Offset(
+      (pickupCenter.dx + destCenter.dx) / 2,
+      math.min(pickupCenter.dy, destCenter.dy) - 24,
+    );
     final routePath = Path()
-      ..moveTo(w * 0.36, h * 0.56)
-      ..lineTo(w * 0.49, h * 0.40)
-      ..lineTo(w * 0.64, h * 0.28)
-      ..lineTo(w * 0.71, h * 0.20);
+      ..moveTo(pickupCenter.dx, pickupCenter.dy)
+      ..quadraticBezierTo(midPoint.dx, midPoint.dy, destCenter.dx, destCenter.dy);
 
     canvas.drawPath(
       routePath,
       Paint()
-        ..color = KonectaColors.primary
-        ..strokeWidth = 4.5
+        ..color = isDark ? const Color(0xFF38BDF8) : KonectaColors.primary
+        ..strokeWidth = 4.2
         ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
         ..style = PaintingStyle.stroke,
     );
 
-    // Destination node circle
-    final destCenter = Offset(w * 0.71, h * 0.20);
+    // Pickup & Destination pins
+    canvas.drawCircle(pickupCenter, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(pickupCenter, 7, Paint()..color = KonectaColors.primary);
     canvas.drawCircle(destCenter, 7, Paint()..color = KonectaColors.primaryDark);
     canvas.drawCircle(destCenter, 3.5, Paint()..color = Colors.white);
+
+    // Draw moving top-down cars directly on canvas (60fps, zero widget rebuilds)
+    for (final v in vehicles) {
+      final dx = math.cos(t + v.phase) * v.driftAmp;
+      final dy = math.sin(t + v.phase) * (v.driftAmp * 0.7);
+      final cx = (v.baseX + dx) * w;
+      final cy = (v.baseY + dy) * h;
+      final carW = v.isSuv ? 18.0 : 15.0;
+      final carH = v.isSuv ? 32.0 : 28.0;
+
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(v.angle + math.sin(t + v.phase) * 0.12);
+
+      // Car shadow
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: const Offset(1.5, 2.5), width: carW, height: carH),
+          const Radius.circular(5),
+        ),
+        Paint()..color = const Color(0x33000000),
+      );
+      // Car body
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: carW, height: carH),
+          const Radius.circular(5),
+        ),
+        Paint()..color = v.isSuv ? KonectaColors.primaryDark : Colors.white,
+      );
+      // Windshield
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(0, -carH * 0.14), width: carW * 0.68, height: carH * 0.22),
+          const Radius.circular(2),
+        ),
+        Paint()..color = const Color(0xFF284658),
+      );
+      // Headlights
+      canvas.drawCircle(Offset(-carW * 0.28, -carH * 0.42), 1.5, Paint()..color = const Color(0xFFFEF08A));
+      canvas.drawCircle(Offset(carW * 0.28, -carH * 0.42), 1.5, Paint()..color = const Color(0xFFFEF08A));
+
+      canvas.restore();
+    }
   }
 
   @override
   bool shouldRepaint(covariant _AbujaMapPainter oldDelegate) {
-    return oldDelegate.radarScale != radarScale || oldDelegate.showRadar != showRadar;
+    return oldDelegate.isDark != isDark ||
+        oldDelegate.showRadar != showRadar ||
+        oldDelegate.destFraction != destFraction;
   }
 }
 

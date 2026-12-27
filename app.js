@@ -871,6 +871,16 @@
     document.getElementById('ride-pickup').addEventListener('input', updateFareAndMap);
     document.getElementById('ride-destination').addEventListener('input', updateFareAndMap);
 
+    document.querySelectorAll('[data-map-dest]').forEach((el) => {
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        const dest = el.dataset.mapDest;
+        document.getElementById('ride-destination').value = dest;
+        updateFareAndMap();
+        announce(`Destination set to ${dest}`);
+      });
+    });
+
     document.getElementById('swap-locations-btn').addEventListener('click', () => {
       const p = document.getElementById('ride-pickup');
       const d = document.getElementById('ride-destination');
