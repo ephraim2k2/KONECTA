@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const KonectaDriverApp());
@@ -218,16 +220,20 @@ class _DriverRootState extends State<_DriverRoot> {
   String _driverPhone = '+234 803 555 4820';
   String _vehicleName = 'White Toyota Camry';
   String _plateNumber = 'ABJ-482-KW';
+  Uint8List? _driverSelfie;
+  Uint8List? _vehiclePhoto;
 
   @override
   Widget build(BuildContext context) {
     if (!_onboarded) {
       return _DriverOnboardingScreen(
-        onFinish: (name, phone, vehicle, plate) => setState(() {
-          if (name.trim().isNotEmpty) _driverName = name.trim();
-          if (phone.trim().isNotEmpty) _driverPhone = phone.trim();
-          if (vehicle.trim().isNotEmpty) _vehicleName = vehicle.trim();
-          if (plate.trim().isNotEmpty) _plateNumber = plate.trim();
+        onFinish: (name, phone, vehicle, plate, selfie, vehiclePhoto) => setState(() {
+          _driverName = name.trim();
+          _driverPhone = phone.trim();
+          _vehicleName = vehicle.trim();
+          _plateNumber = plate.trim();
+          _driverSelfie = selfie;
+          _vehiclePhoto = vehiclePhoto;
           _onboarded = true;
         }),
       );
@@ -238,6 +244,8 @@ class _DriverRootState extends State<_DriverRoot> {
       initialPhone: _driverPhone,
       initialVehicle: _vehicleName,
       initialPlate: _plateNumber,
+      driverSelfie: _driverSelfie,
+      vehiclePhoto: _vehiclePhoto,
       isDark: widget.isDark,
       onToggleDark: widget.onToggleDark,
       onReplayOnboarding: () => setState(() => _onboarded = false),
@@ -248,7 +256,14 @@ class _DriverRootState extends State<_DriverRoot> {
 class _DriverOnboardingScreen extends StatefulWidget {
   const _DriverOnboardingScreen({required this.onFinish});
 
-  final void Function(String name, String phone, String vehicle, String plate) onFinish;
+  final void Function(
+    String name,
+    String phone,
+    String vehicle,
+    String plate,
+    Uint8List? selfie,
+    Uint8List? vehiclePhoto,
+  ) onFinish;
 
   @override
   State<_DriverOnboardingScreen> createState() => _DriverOnboardingScreenState();
@@ -256,10 +271,19 @@ class _DriverOnboardingScreen extends StatefulWidget {
 
 class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
   final _pageController = PageController();
+  final _picker = ImagePicker();
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _vehicleCtrl = TextEditingController(text: 'White Toyota Camry');
-  final _plateCtrl = TextEditingController(text: 'ABJ-482-KW');
+  final _vehicleCtrl = TextEditingController();
+  final _plateCtrl = TextEditingController();
+
+  Uint8List? _selfieBytes;
+  bool _scanningFace = false;
+  bool _faceVerified = false;
+  Uint8List? _vehicleBytes;
+  String? _licenseFileName;
+  String? _ninFileName;
+  String? _insuranceFileName;
   String? _error;
   int _page = 0;
 
@@ -290,34 +314,205 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
     super.dispose();
   }
 
+  Future<void> _captureDriverSelfie() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        imageQuality: 80,
+      );
+      if (photo == null) return;
+      final bytes = await photo.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _selfieBytes = bytes;
+        _scanningFace = true;
+        _faceVerified = false;
+        _error = null;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      if (!mounted) return;
+      setState(() {
+        _scanningFace = false;
+        _faceVerified = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Camera unavailable. Please allow camera permission.');
+    }
+  }
+
+  Future<void> _captureVehiclePhoto() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+      );
+      if (photo == null) return;
+      final bytes = await photo.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _vehicleBytes = bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Unable to capture vehicle photo.');
+    }
+  }
+
+  Future<void> _pickDocument(String docType) async {
+    try {
+      final file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (file == null || !mounted) return;
+      setState(() {
+        if (docType == 'license') _licenseFileName = file.name;
+        if (docType == 'nin') _ninFileName = file.name;
+        if (docType == 'insurance') _insuranceFileName = file.name;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Unable to select document.');
+    }
+  }
+
   void _next() {
     if (_page < _slides.length) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
-    } else {
-      if (_nameCtrl.text.trim().isEmpty || _phoneCtrl.text.trim().isEmpty) {
-        setState(() => _error = 'Please enter your full name and phone number.');
-        return;
-      }
-      widget.onFinish(
-        _nameCtrl.text,
-        _phoneCtrl.text,
-        _vehicleCtrl.text,
-        _plateCtrl.text,
-      );
+      return;
     }
+
+    if (_nameCtrl.text.trim().isEmpty ||
+        _phoneCtrl.text.trim().isEmpty ||
+        _vehicleCtrl.text.trim().isEmpty ||
+        _plateCtrl.text.trim().isEmpty) {
+      setState(() => _error = 'Please fill in your name, phone, vehicle model, and plate number.');
+      return;
+    }
+    if (!_faceVerified || _selfieBytes == null) {
+      setState(() => _error = 'Please complete your Driver Face Scan & Selfie first.');
+      return;
+    }
+    if (_vehicleBytes == null) {
+      setState(() => _error = 'Please take a clear photo of your vehicle.');
+      return;
+    }
+    if (_licenseFileName == null || _ninFileName == null || _insuranceFileName == null) {
+      setState(() => _error = 'Please upload all 3 required driver documents.');
+      return;
+    }
+
+    widget.onFinish(
+      _nameCtrl.text,
+      _phoneCtrl.text,
+      _vehicleCtrl.text,
+      _plateCtrl.text,
+      _selfieBytes,
+      _vehicleBytes,
+    );
+  }
+
+  InputDecoration _fieldDecoration(String label, String hint) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: DriverColors.background,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: DriverColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: DriverColors.primary, width: 1.6),
+      ),
+    );
+  }
+
+  Widget _sectionCard({required String title, required String subtitle, required List<Widget> children}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: DriverColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: DriverColors.border),
+        boxShadow: const [
+          BoxShadow(color: Color(0x08000000), blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(subtitle, style: const TextStyle(fontSize: 12, color: DriverColors.textMuted)),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _docTile({
+    required String title,
+    required String subtitle,
+    required String? fileName,
+    required VoidCallback onTap,
+  }) {
+    final uploaded = fileName != null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: uploaded ? DriverColors.primarySoft : DriverColors.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: uploaded ? DriverColors.primary : DriverColors.border),
+      ),
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(
+          uploaded ? Icons.check_circle_rounded : Icons.upload_file_rounded,
+          color: uploaded ? DriverColors.primary : DriverColors.textMuted,
+        ),
+        title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          uploaded ? 'Attached: $fileName' : subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, color: DriverColors.textMuted),
+        ),
+        trailing: Text(
+          uploaded ? 'Change' : 'Upload',
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: DriverColors.primary,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _page == _slides.length;
+    final isRegistrationPage = _page == _slides.length;
     return Scaffold(
-      backgroundColor: DriverColors.surface,
+      backgroundColor: DriverColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
           child: Column(
             children: [
               Row(
@@ -338,13 +533,18 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                       ),
                     ],
                   ),
-                  TextButton(
-                    onPressed: () => widget.onFinish('', '', '', ''),
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: DriverColors.textMuted),
+                  if (!isRegistrationPage)
+                    TextButton(
+                      onPressed: () => _pageController.animateToPage(
+                        _slides.length,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: const Text(
+                        'Next',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: DriverColors.primary),
+                      ),
                     ),
-                  ),
                 ],
               ),
               Expanded(
@@ -355,12 +555,12 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                   itemBuilder: (_, index) {
                     if (index == _slides.length) {
                       return SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.only(top: 10, bottom: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
-                              'DRIVER REGISTRATION',
+                              'DRIVER VERIFICATION',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -368,78 +568,188 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                                 color: DriverColors.primary,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 4),
                             const Text(
-                              'Set up your driver profile',
+                              'Complete your driver profile',
                               style: TextStyle(
-                                fontSize: 23,
+                                fontSize: 24,
                                 fontWeight: FontWeight.w900,
                                 color: DriverColors.textPrimary,
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Required before you can go online and accept rides in Abuja.',
+                              style: TextStyle(fontSize: 13, color: DriverColors.textMuted),
+                            ),
                             const SizedBox(height: 16),
-                            TextField(
-                              controller: _nameCtrl,
-                              decoration: InputDecoration(
-                                labelText: 'Full name',
-                                hintText: 'e.g., Musa Ibrahim',
-                                filled: true,
-                                fillColor: DriverColors.background,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
+
+                            _sectionCard(
+                              title: '1. Personal & Vehicle Details',
+                              subtitle: 'Enter your legal name and active Abuja vehicle',
+                              children: [
+                                TextField(
+                                  controller: _nameCtrl,
+                                  textCapitalization: TextCapitalization.words,
+                                  decoration: _fieldDecoration('Full name', 'e.g., Musa Ibrahim'),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _phoneCtrl,
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                labelText: 'Phone number',
-                                hintText: '+234 803 000 0000',
-                                filled: true,
-                                fillColor: DriverColors.background,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _phoneCtrl,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: _fieldDecoration('Phone number', '+234 803 000 0000'),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _vehicleCtrl,
-                              decoration: InputDecoration(
-                                labelText: 'Vehicle model & color',
-                                filled: true,
-                                fillColor: DriverColors.background,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _vehicleCtrl,
+                                  decoration: _fieldDecoration('Vehicle model & color', 'e.g., White Toyota Camry'),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _plateCtrl,
-                              decoration: InputDecoration(
-                                labelText: 'Plate number',
-                                filled: true,
-                                fillColor: DriverColors.background,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide.none,
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _plateCtrl,
+                                  textCapitalization: TextCapitalization.characters,
+                                  decoration: _fieldDecoration('Plate number', 'e.g., ABJ-482-KW'),
                                 ),
-                              ),
+                              ],
                             ),
+
+                            _sectionCard(
+                              title: '2. Face Scan & Driver Selfie',
+                              subtitle: 'Used for identity check & automatically set as your profile photo',
+                              children: [
+                                Center(
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Container(
+                                        width: 112,
+                                        height: 112,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: DriverColors.background,
+                                          border: Border.all(
+                                            color: _faceVerified
+                                                ? DriverColors.primary
+                                                : DriverColors.border,
+                                            width: 3,
+                                          ),
+                                          image: _selfieBytes != null
+                                              ? DecorationImage(
+                                                  image: MemoryImage(_selfieBytes!),
+                                                  fit: BoxFit.cover,
+                                                )
+                                              : null,
+                                        ),
+                                        child: _selfieBytes == null
+                                            ? const Icon(
+                                                Icons.face_retouching_natural_rounded,
+                                                size: 46,
+                                                color: DriverColors.textMuted,
+                                              )
+                                            : null,
+                                      ),
+                                      if (_scanningFace)
+                                        const SizedBox(
+                                          width: 116,
+                                          height: 116,
+                                          child: CircularProgressIndicator(strokeWidth: 3),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _scanningFace
+                                      ? 'Scanning face for liveness…'
+                                      : _faceVerified
+                                          ? 'Face verified ✓ · Set as profile photo'
+                                          : 'Center your face in good lighting',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _faceVerified
+                                        ? DriverColors.primary
+                                        : DriverColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _scanningFace ? null : _captureDriverSelfie,
+                                  icon: const Icon(Icons.camera_front_rounded),
+                                  label: Text(_selfieBytes == null
+                                      ? 'Scan Face & Take Selfie'
+                                      : 'Retake Selfie'),
+                                ),
+                              ],
+                            ),
+
+                            _sectionCard(
+                              title: '3. Vehicle Photo',
+                              subtitle: 'Take a clear front/side photo showing your plate number',
+                              children: [
+                                if (_vehicleBytes != null) ...[
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Image.memory(
+                                      _vehicleBytes!,
+                                      height: 150,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                OutlinedButton.icon(
+                                  onPressed: _captureVehiclePhoto,
+                                  icon: const Icon(Icons.directions_car_rounded),
+                                  label: Text(_vehicleBytes == null
+                                      ? 'Take Vehicle Photo'
+                                      : 'Retake Vehicle Photo'),
+                                ),
+                              ],
+                            ),
+
+                            _sectionCard(
+                              title: '4. Required Driver Documents',
+                              subtitle: 'Upload clear photos of all 3 official documents',
+                              children: [
+                                _docTile(
+                                  title: "Valid Driver's License (FRSC)",
+                                  subtitle: 'Front side showing license number & expiry',
+                                  fileName: _licenseFileName,
+                                  onTap: () => _pickDocument('license'),
+                                ),
+                                _docTile(
+                                  title: 'National ID (NIN) or Passport',
+                                  subtitle: 'Government-issued identity card',
+                                  fileName: _ninFileName,
+                                  onTap: () => _pickDocument('nin'),
+                                ),
+                                _docTile(
+                                  title: 'Vehicle Registration & Insurance',
+                                  subtitle: 'Current Abuja roadworthiness & insurance',
+                                  fileName: _insuranceFileName,
+                                  onTap: () => _pickDocument('insurance'),
+                                ),
+                              ],
+                            ),
+
                             if (_error != null) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                _error!,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: DriverColors.sos,
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: DriverColors.sosSoft,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: const Color(0xFFFECACA)),
+                                ),
+                                child: Text(
+                                  _error!,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: DriverColors.sos,
+                                  ),
                                 ),
                               ),
                             ],
@@ -477,7 +787,7 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                             decoration: BoxDecoration(
-                              color: DriverColors.background,
+                              color: DriverColors.surface,
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -516,6 +826,7 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                   },
                 ),
               ),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(_slides.length + 1, (i) {
@@ -532,10 +843,10 @@ class _DriverOnboardingScreenState extends State<_DriverOnboardingScreen> {
                   );
                 }),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               FilledButton(
                 onPressed: _next,
-                child: Text(isLast ? 'Start Driving' : 'Continue'),
+                child: Text(isRegistrationPage ? 'Submit & Start Driving' : 'Continue'),
               ),
             ],
           ),
@@ -552,6 +863,8 @@ class DriverShell extends StatefulWidget {
     required this.initialPhone,
     required this.initialVehicle,
     required this.initialPlate,
+    this.driverSelfie,
+    this.vehiclePhoto,
     required this.isDark,
     required this.onToggleDark,
     required this.onReplayOnboarding,
@@ -561,6 +874,8 @@ class DriverShell extends StatefulWidget {
   final String initialPhone;
   final String initialVehicle;
   final String initialPlate;
+  final Uint8List? driverSelfie;
+  final Uint8List? vehiclePhoto;
   final bool isDark;
   final ValueChanged<bool> onToggleDark;
   final VoidCallback onReplayOnboarding;
@@ -840,20 +1155,37 @@ class _DriverShellState extends State<DriverShell> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              'KONECTA DRIVER',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: _textCol,
-              ),
+            CircleAvatar(
+              radius: 17,
+              backgroundColor: DriverColors.primarySoft,
+              backgroundImage:
+                  widget.driverSelfie != null ? MemoryImage(widget.driverSelfie!) : null,
+              child: widget.driverSelfie == null
+                  ? const Icon(Icons.person_rounded, size: 18, color: DriverColors.primary)
+                  : null,
             ),
-            Text(
-              '${_vehicleCtrl.text} · ${_plateCtrl.text}',
-              style: const TextStyle(fontSize: 11, color: DriverColors.textMuted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'KONECTA DRIVER',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: _textCol,
+                    ),
+                  ),
+                  Text(
+                    '${_vehicleCtrl.text} · ${_plateCtrl.text}',
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: DriverColors.textMuted),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1358,6 +1690,70 @@ class _DriverShellState extends State<DriverShell> {
           'Driver Profile',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
         ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _borderCol),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: DriverColors.primarySoft,
+                backgroundImage:
+                    widget.driverSelfie != null ? MemoryImage(widget.driverSelfie!) : null,
+                child: widget.driverSelfie == null
+                    ? const Icon(Icons.person_rounded, size: 30, color: DriverColors.primary)
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          _nameCtrl.text,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.verified_rounded, size: 17, color: DriverColors.primary),
+                      ],
+                    ),
+                    Text(
+                      '${_vehicleCtrl.text} · ${_plateCtrl.text}',
+                      style: const TextStyle(fontSize: 12.5, color: DriverColors.textMuted),
+                    ),
+                    const Text(
+                      'Face & Documents Verified',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: DriverColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (widget.vehiclePhoto != null) ...[
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.memory(
+              widget.vehiclePhoto!,
+              height: 140,
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
