@@ -747,49 +747,17 @@ class _KonectaShellState extends State<KonectaShell> {
   }
 
   void _openDriverCallSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: KonectaColors.primaryDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircleAvatar(
-                radius: 36,
-                backgroundColor: Colors.white12,
-                child: Icon(Icons.person_rounded, color: Colors.white, size: 38),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Musa Ibrahim',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Calling via KONECTA Masked Number · +234 803 ••• 4820',
-                style: TextStyle(fontSize: 12.5, color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: KonectaColors.sos,
-                  minimumSize: const Size(180, 50),
-                ),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _showToast('Call ended');
-                },
-                icon: const Icon(Icons.call_end_rounded),
-                label: const Text('End Call'),
-              ),
-            ],
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => _DriverCallScreen(
+          driverName: 'Musa Ibrahim',
+          vehicleInfo: 'White Toyota Camry · ABJ-482-KW',
+          onOpenMessage: () {
+            Navigator.pop(context);
+            _openDriverChatSheet();
+          },
+          onCallEnded: () => _showToast('Call ended'),
         ),
       ),
     );
@@ -2491,5 +2459,205 @@ class _AbujaMapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _AbujaMapPainter oldDelegate) {
     return oldDelegate.radarScale != radarScale || oldDelegate.showRadar != showRadar;
+  }
+}
+
+
+class _DriverCallScreen extends StatefulWidget {
+  const _DriverCallScreen({
+    required this.driverName,
+    required this.vehicleInfo,
+    required this.onOpenMessage,
+    required this.onCallEnded,
+  });
+
+  final String driverName;
+  final String vehicleInfo;
+  final VoidCallback onOpenMessage;
+  final VoidCallback onCallEnded;
+
+  @override
+  State<_DriverCallScreen> createState() => _DriverCallScreenState();
+}
+
+class _DriverCallScreenState extends State<_DriverCallScreen> {
+  Timer? _timer;
+  int _seconds = 0;
+  bool _muted = false;
+  bool _speaker = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _seconds++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _statusText() {
+    if (_seconds < 2) return 'Ringing…';
+    final connected = _seconds - 1;
+    final mins = (connected ~/ 60).toString().padLeft(2, '0');
+    final secs = (connected % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  Widget _callControl({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? Colors.white : Colors.white12,
+              ),
+              child: Icon(
+                icon,
+                color: active ? KonectaColors.primaryDark : Colors.white,
+                size: 26,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: KonectaColors.primaryDark,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'KONECTA Masked Call · +234 803 ••• 4820',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white70,
+                  ),
+                ),
+              ),
+              Column(
+                children: [
+                  Container(
+                    width: 98,
+                    height: 98,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white12,
+                      border: Border.all(color: Colors.white24, width: 2),
+                    ),
+                    child: const Icon(Icons.person_rounded, color: Colors.white, size: 46),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    widget.driverName,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.vehicleInfo,
+                    style: const TextStyle(fontSize: 14, color: Colors.white70),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _statusText(),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF7DD3FC),
+                    ),
+                  ),
+                ],
+              ),
+              Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _callControl(
+                        icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                        label: 'Mute',
+                        active: _muted,
+                        onTap: () => setState(() => _muted = !_muted),
+                      ),
+                      _callControl(
+                        icon: Icons.volume_up_rounded,
+                        label: 'Speaker',
+                        active: _speaker,
+                        onTap: () => setState(() => _speaker = !_speaker),
+                      ),
+                      _callControl(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        label: 'Message',
+                        active: false,
+                        onTap: widget.onOpenMessage,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: 220,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: KonectaColors.sos,
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onCallEnded();
+                      },
+                      icon: const Icon(Icons.call_end_rounded),
+                      label: const Text('End Call'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

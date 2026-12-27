@@ -940,9 +940,67 @@
       driverChatDialog.showModal();
     });
     document.getElementById('close-driver-chat-btn').addEventListener('click', () => closeTopLayer(driverChatDialog));
+    const driverCallDialog = document.getElementById('driver-call-dialog');
+    let callTimerId = null;
+    let callSeconds = 0;
+    const stopCallTimer = () => {
+      clearInterval(callTimerId);
+      callTimerId = null;
+    };
+    driverCallDialog.addEventListener('close', stopCallTimer);
+
     document.getElementById('call-driver-btn').addEventListener('click', () => {
-      const name = state.activeTrip ? state.activeTrip.driver.name : 'Driver';
-      announce(`Calling ${name} via KONECTA masked line…`);
+      const driver = state.activeTrip ? state.activeTrip.driver : NEARBY_DRIVERS[0];
+      document.getElementById('call-driver-name').textContent = driver.name;
+      document.getElementById('call-driver-vehicle').textContent = `${driver.car} · ${driver.plate}`;
+      const timerEl = document.getElementById('call-status-timer');
+      timerEl.textContent = 'Ringing…';
+      document.getElementById('call-mute-btn').setAttribute('aria-pressed', 'false');
+      document.getElementById('call-speaker-btn').setAttribute('aria-pressed', 'false');
+
+      stopCallTimer();
+      callSeconds = 0;
+      driverCallDialog.showModal();
+      callTimerId = setInterval(() => {
+        callSeconds += 1;
+        if (callSeconds < 2) {
+          timerEl.textContent = 'Ringing…';
+        } else {
+          const connected = callSeconds - 1;
+          const mins = String(Math.floor(connected / 60)).padStart(2, '0');
+          const secs = String(connected % 60).padStart(2, '0');
+          timerEl.textContent = `${mins}:${secs}`;
+        }
+      }, 1000);
+    });
+
+    document.getElementById('call-mute-btn').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const next = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(next));
+      announce(next ? 'Microphone muted' : 'Microphone unmuted');
+    });
+
+    document.getElementById('call-speaker-btn').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const next = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(next));
+      announce(next ? 'Speakerphone on' : 'Speakerphone off');
+    });
+
+    document.getElementById('call-switch-chat-btn').addEventListener('click', () => {
+      stopCallTimer();
+      closeTopLayer(driverCallDialog);
+      if (state.activeTrip) {
+        document.getElementById('driver-chat-title').textContent = state.activeTrip.driver.name;
+      }
+      driverChatDialog.showModal();
+    });
+
+    document.getElementById('call-end-btn').addEventListener('click', () => {
+      stopCallTimer();
+      closeTopLayer(driverCallDialog);
+      announce('Call ended');
     });
     const appendDriverChat = (text) => {
       const clean = (text || '').trim();
