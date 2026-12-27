@@ -2179,3 +2179,36 @@ a,
 [data-theme="dark"] .battery-icon::after {
   background: #f1f5f8;
 }
+
+
+/* ==================== ONBOARDING ANIMATIONS ==================== */
+@media (prefers-reduced-motion: no-preference) {
+  .onboard-stage.is-animating,
+  #onboard-signup-form.is-animating {
+    animation: onboardSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .onboard-icon-wrap {
+    animation: onboardFloat 3s ease-in-out infinite;
+  }
+
+  @keyframes onboardSlideIn {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes onboardFloat {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-7px);
+    }
+  }
+}

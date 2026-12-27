@@ -1055,6 +1055,11 @@
         document.getElementById('onboard-body').textContent = slide.body;
       }
 
+      const activePanel = isSignup ? form : stage;
+      activePanel.classList.remove('is-animating');
+      void activePanel.offsetWidth;
+      activePanel.classList.add('is-animating');
+
       document.getElementById('onboard-next-btn').textContent = isSignup
         ? 'Create Account & Continue'
         : 'Continue';
@@ -1104,12 +1109,7 @@
     // Dark Mode + Profile Controls
     const applyDarkTheme = (isDark) => {
       document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-      const headerBtn = document.getElementById('theme-toggle-btn');
       const profileToggle = document.getElementById('profile-dark-mode-toggle');
-      if (headerBtn) {
-        headerBtn.textContent = isDark ? '☀️' : '🌙';
-        headerBtn.setAttribute('aria-pressed', String(isDark));
-      }
       if (profileToggle) profileToggle.checked = isDark;
       try {
         localStorage.setItem('konecta_dark_v1', isDark ? '1' : '0');
@@ -1132,10 +1132,6 @@
       document.getElementById('profile-display-email').textContent = email;
     };
 
-    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
-      const currentlyDark = document.documentElement.dataset.theme === 'dark';
-      applyDarkTheme(!currentlyDark);
-    });
     document.getElementById('profile-dark-mode-toggle').addEventListener('change', (e) => {
       applyDarkTheme(e.target.checked);
     });

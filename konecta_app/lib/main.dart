@@ -640,61 +640,77 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                     }
 
                     final slide = _slides[index];
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            color: slide.accentColor.withAlpha(22),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            slide.icon,
-                            size: 68,
-                            color: slide.accentColor,
+                    return TweenAnimationBuilder<double>(
+                      key: ValueKey('onboard-$index-$_page'),
+                      tween: Tween(begin: 0.0, end: 1.0),
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, anim, child) => Opacity(
+                        opacity: anim,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - anim) * 20),
+                          child: Transform.scale(
+                            scale: 0.94 + (0.06 * anim),
+                            child: child,
                           ),
                         ),
-                        const SizedBox(height: 28),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: KonectaColors.pillNeutral,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            slide.tag,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 140,
+                            height: 140,
+                            decoration: BoxDecoration(
+                              color: slide.accentColor.withAlpha(22),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              slide.icon,
+                              size: 68,
                               color: slide.accentColor,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          slide.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            height: 1.2,
-                            fontWeight: FontWeight.w900,
-                            color: KonectaColors.textPrimary,
+                          const SizedBox(height: 28),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: KonectaColors.pillNeutral,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              slide.tag,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: slide.accentColor,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          slide.body,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            height: 1.5,
-                            color: KonectaColors.textMuted,
+                          const SizedBox(height: 14),
+                          Text(
+                            slide.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 25,
+                              height: 1.2,
+                              fontWeight: FontWeight.w900,
+                              color: KonectaColors.textPrimary,
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          Text(
+                            slide.body,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              height: 1.5,
+                              color: KonectaColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -1248,11 +1264,6 @@ class _KonectaShellState extends State<KonectaShell> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-            onPressed: () => widget.onToggleDark?.call(!widget.isDark),
-            icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 14),
             child: InkWell(
