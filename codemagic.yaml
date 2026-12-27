@@ -10,6 +10,7 @@ workflows:
     working_directory: konecta_app
     environment:
       flutter: stable
+      java: 17
     scripts:
       - name: Generate Android project files if missing
         script: |
@@ -35,6 +36,7 @@ workflows:
     working_directory: konecta_app
     environment:
       flutter: stable
+      java: 17
       xcode: latest
       cocoapods: default
     scripts:
