@@ -1028,13 +1028,23 @@
     let onboardIndex = 0;
 
     const renderOnboardSlide = () => {
-      const slide = onboardSlides[onboardIndex];
-      document.getElementById('onboard-icon').textContent = slide.icon;
-      document.getElementById('onboard-tag').textContent = slide.tag;
-      document.getElementById('onboard-title').textContent = slide.title;
-      document.getElementById('onboard-body').textContent = slide.body;
-      document.getElementById('onboard-next-btn').textContent =
-        onboardIndex === onboardSlides.length - 1 ? 'Get Started' : 'Continue';
+      const isSignup = onboardIndex === onboardSlides.length;
+      const stage = document.getElementById('onboard-slide-stage');
+      const form = document.getElementById('onboard-signup-form');
+      stage.hidden = isSignup;
+      form.hidden = !isSignup;
+
+      if (!isSignup) {
+        const slide = onboardSlides[onboardIndex];
+        document.getElementById('onboard-icon').textContent = slide.icon;
+        document.getElementById('onboard-tag').textContent = slide.tag;
+        document.getElementById('onboard-title').textContent = slide.title;
+        document.getElementById('onboard-body').textContent = slide.body;
+      }
+
+      document.getElementById('onboard-next-btn').textContent = isSignup
+        ? 'Create Account & Continue'
+        : 'Continue';
       document.querySelectorAll('#onboard-dots .onboard-dot').forEach((dot, idx) => {
         dot.classList.toggle('is-active', idx === onboardIndex);
       });
@@ -1049,11 +1059,20 @@
 
     document.getElementById('onboard-skip-btn').addEventListener('click', finishOnboarding);
     document.getElementById('onboard-next-btn').addEventListener('click', () => {
-      if (onboardIndex < onboardSlides.length - 1) {
+      if (onboardIndex < onboardSlides.length) {
         onboardIndex += 1;
         renderOnboardSlide();
       } else {
+        const signupForm = document.getElementById('onboard-signup-form');
+        if (!signupForm.reportValidity()) return;
+        const fullName = document.getElementById('signup-name').value.trim();
+        const mode = document.getElementById('signup-mode').value;
+        state.accountMode = mode;
+        state.activePlan = mode;
+        syncAccountUI();
+        renderPackages();
         finishOnboarding();
+        if (fullName) announce(`Welcome to KONECTA, ${fullName.split(' ')[0]}!`);
       }
     });
 

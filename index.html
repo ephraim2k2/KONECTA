@@ -231,21 +231,33 @@
                   <text x="10" y="4" font-size="12" font-weight="700" fill="#92400E">Dest</text>
                 </g>
                 <g id="map-drivers">
-                  <g class="driver-pin" data-driver-index="0" transform="translate(245, 148)">
-                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
-                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  <g class="driver-pin" data-driver-index="0" transform="translate(245, 148) rotate(28)">
+                    <rect x="-8" y="-14" width="16" height="28" rx="5" fill="#FFFFFF" stroke="#102837" stroke-width="1.2"/>
+                    <rect x="-5.5" y="-8" width="11" height="6" rx="1.5" fill="#284658"/>
+                    <rect x="-5" y="4" width="10" height="4" rx="1" fill="#284658"/>
+                    <circle cx="-4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
+                    <circle cx="4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
                   </g>
-                  <g class="driver-pin" data-driver-index="1" transform="translate(310, 112)">
-                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
-                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  <g class="driver-pin" data-driver-index="1" transform="translate(310, 112) rotate(-35)">
+                    <rect x="-8" y="-14" width="16" height="28" rx="5" fill="#FFFFFF" stroke="#102837" stroke-width="1.2"/>
+                    <rect x="-5.5" y="-8" width="11" height="6" rx="1.5" fill="#284658"/>
+                    <rect x="-5" y="4" width="10" height="4" rx="1" fill="#284658"/>
+                    <circle cx="-4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
+                    <circle cx="4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
                   </g>
-                  <g class="driver-pin" data-driver-index="2" transform="translate(350, 160)">
-                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
-                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">SUV</text>
+                  <g class="driver-pin" data-driver-index="2" transform="translate(350, 160) rotate(130)">
+                    <rect x="-9" y="-16" width="18" height="32" rx="5" fill="#102837" stroke="#FFFFFF" stroke-width="1.2"/>
+                    <rect x="-6.5" y="-9" width="13" height="6.5" rx="1.5" fill="#476B80"/>
+                    <rect x="-6" y="5" width="12" height="4.5" rx="1" fill="#476B80"/>
+                    <circle cx="-5" cy="-13" r="1.3" fill="#FEF08A"/>
+                    <circle cx="5" cy="-13" r="1.3" fill="#FEF08A"/>
                   </g>
-                  <g class="driver-pin" data-driver-index="3" transform="translate(215, 118)">
-                    <rect x="-12" y="-8" width="24" height="16" rx="5" fill="#111C17"/>
-                    <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#FFF">CAR</text>
+                  <g class="driver-pin" data-driver-index="3" transform="translate(215, 118) rotate(-65)">
+                    <rect x="-8" y="-14" width="16" height="28" rx="5" fill="#FFFFFF" stroke="#102837" stroke-width="1.2"/>
+                    <rect x="-5.5" y="-8" width="11" height="6" rx="1.5" fill="#284658"/>
+                    <rect x="-5" y="4" width="10" height="4" rx="1" fill="#284658"/>
+                    <circle cx="-4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
+                    <circle cx="4.5" cy="-11.5" r="1.3" fill="#FEF08A"/>
                   </g>
                 </g>
               </svg>
@@ -346,6 +358,13 @@
                 <label class="tier-card">
                   <input type="radio" name="rideClass" value="economy" checked>
                   <span class="tier-body">
+                    <svg class="tier-car-svg" viewBox="0 0 64 32" width="52" height="26" aria-hidden="true">
+                      <ellipse cx="32" cy="27" rx="25" ry="2.5" fill="rgba(0,0,0,0.12)"/>
+                      <path d="M6 22l2-7c1.5-1.5 5-2 9-2l6-6h18l6 6c4 0 8 1.5 9 4v5H6z" fill="#DDE5EA" stroke="#102837" stroke-width="1.2"/>
+                      <path d="M19 13l5-4.5h15l5 4.5z" fill="#284658"/>
+                      <circle cx="17" cy="22.5" r="4.5" fill="#162026"/><circle cx="17" cy="22.5" r="2" fill="#D0D8DE"/>
+                      <circle cx="48" cy="22.5" r="4.5" fill="#162026"/><circle cx="48" cy="22.5" r="2" fill="#D0D8DE"/>
+                    </svg>
                     <span class="tier-name">Economy</span>
                     <span class="tier-price" data-tier-price="economy">₦2,800</span>
                     <span class="tier-desc">3m · Sedan</span>
@@ -354,6 +373,13 @@
                 <label class="tier-card">
                   <input type="radio" name="rideClass" value="comfort">
                   <span class="tier-body">
+                    <svg class="tier-car-svg" viewBox="0 0 64 32" width="52" height="26" aria-hidden="true">
+                      <ellipse cx="32" cy="27" rx="26" ry="2.5" fill="rgba(0,0,0,0.12)"/>
+                      <path d="M5 22l2-7.5c2-1.5 5.5-2 10-2l6.5-6h18l6.5 6c4.5 0 8.5 1.5 10 4.5v5H5z" fill="#FFFFFF" stroke="#0A485E" stroke-width="1.3"/>
+                      <path d="M19.5 12.5l5-4.5h15l5 4.5z" fill="#284658"/>
+                      <circle cx="17" cy="22.5" r="4.5" fill="#162026"/><circle cx="17" cy="22.5" r="2" fill="#D0D8DE"/>
+                      <circle cx="48" cy="22.5" r="4.5" fill="#162026"/><circle cx="48" cy="22.5" r="2" fill="#D0D8DE"/>
+                    </svg>
                     <span class="tier-name">Comfort</span>
                     <span class="tier-price" data-tier-price="comfort">₦3,900</span>
                     <span class="tier-desc">4m · AC Plus</span>
@@ -362,6 +388,13 @@
                 <label class="tier-card">
                   <input type="radio" name="rideClass" value="premium">
                   <span class="tier-body">
+                    <svg class="tier-car-svg" viewBox="0 0 64 32" width="52" height="26" aria-hidden="true">
+                      <ellipse cx="32" cy="27" rx="26" ry="2.5" fill="rgba(0,0,0,0.14)"/>
+                      <path d="M5 22l2-7.5c2-1.5 6-2 11-2l7-6.5h17l6 6.5c5 0 9 1.5 10 4.5v5H5z" fill="#0A485E" stroke="#102837" stroke-width="1.2"/>
+                      <path d="M20 12.5l5-4.5h14l4.5 4.5z" fill="#7DD3FC" opacity="0.75"/>
+                      <circle cx="17" cy="22.5" r="4.5" fill="#162026"/><circle cx="17" cy="22.5" r="2" fill="#D0D8DE"/>
+                      <circle cx="48" cy="22.5" r="4.5" fill="#162026"/><circle cx="48" cy="22.5" r="2" fill="#D0D8DE"/>
+                    </svg>
                     <span class="tier-name">Premium</span>
                     <span class="tier-price" data-tier-price="premium">₦6,200</span>
                     <span class="tier-desc">6m · Executive</span>
@@ -370,6 +403,13 @@
                 <label class="tier-card">
                   <input type="radio" name="rideClass" value="suv">
                   <span class="tier-body">
+                    <svg class="tier-car-svg" viewBox="0 0 64 32" width="52" height="26" aria-hidden="true">
+                      <ellipse cx="32" cy="27" rx="26" ry="2.5" fill="rgba(0,0,0,0.15)"/>
+                      <path d="M6 22V12l2-6h36l6 6.5c4.5 0.5 7.5 2 8 4.5V22H6z" fill="#102837"/>
+                      <path d="M12 12l2-4.5h27l4 4.5z" fill="#476B80"/>
+                      <circle cx="17" cy="22.5" r="4.8" fill="#162026"/><circle cx="17" cy="22.5" r="2.1" fill="#D0D8DE"/>
+                      <circle cx="48" cy="22.5" r="4.8" fill="#162026"/><circle cx="48" cy="22.5" r="2.1" fill="#D0D8DE"/>
+                    </svg>
                     <span class="tier-name">SUV</span>
                     <span class="tier-price" data-tier-price="suv">₦8,500</span>
                     <span class="tier-desc">6m · VIP / Bags</span>
@@ -915,7 +955,7 @@
         <span class="onboard-brand">● KONECTA</span>
         <button type="button" class="link-btn" id="onboard-skip-btn">Skip</button>
       </div>
-      <div class="onboard-stage">
+      <div class="onboard-stage" id="onboard-slide-stage">
         <div class="onboard-icon-wrap" id="onboard-icon" aria-hidden="true">🚗</div>
         <span class="onboard-tag" id="onboard-tag">RIDE ABUJA</span>
         <h1 id="onboard-title">Move across Abuja with ease</h1>
@@ -923,9 +963,34 @@
           Request Economy, Comfort, Premium, or SUV rides, see vehicles around you, and call or message your driver in-app.
         </p>
       </div>
+      <form id="onboard-signup-form" class="mobile-form-stack" hidden>
+        <span class="onboard-tag">CREATE ACCOUNT</span>
+        <h1 style="font-size:1.45rem;margin:0;">Sign up for KONECTA</h1>
+        <div class="field-group">
+          <label for="signup-name">Full name</label>
+          <input type="text" id="signup-name" autocomplete="name" placeholder="e.g., Ephraim Ogunlade" required>
+        </div>
+        <div class="field-group">
+          <label for="signup-phone">Phone number</label>
+          <input type="tel" id="signup-phone" autocomplete="tel" placeholder="+234 803 000 0000" required>
+        </div>
+        <div class="field-group">
+          <label for="signup-email">Email (optional)</label>
+          <input type="email" id="signup-email" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="field-group">
+          <label for="signup-mode">Account type</label>
+          <select id="signup-mode">
+            <option value="individual">Individual</option>
+            <option value="family">Family (up to 5)</option>
+            <option value="corporate">Corporate Organization</option>
+          </select>
+        </div>
+      </form>
       <div class="onboard-footer">
         <div class="onboard-dots" id="onboard-dots" aria-hidden="true">
           <span class="onboard-dot is-active"></span>
+          <span class="onboard-dot"></span>
           <span class="onboard-dot"></span>
           <span class="onboard-dot"></span>
         </div>

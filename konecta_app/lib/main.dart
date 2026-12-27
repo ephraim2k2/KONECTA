@@ -321,15 +321,21 @@ class _KonectaRoot extends StatefulWidget {
 
 class _KonectaRootState extends State<_KonectaRoot> {
   bool _onboarded = false;
+  String _userName = 'Abuja Explorer';
+  AccountMode _initialMode = AccountMode.individual;
 
   @override
   Widget build(BuildContext context) {
     if (!_onboarded) {
       return _OnboardingScreen(
-        onFinish: () => setState(() => _onboarded = true),
+        onFinish: (name, mode) => setState(() {
+          if (name.trim().isNotEmpty) _userName = name.trim();
+          _initialMode = mode;
+          _onboarded = true;
+        }),
       );
     }
-    return const KonectaShell();
+    return KonectaShell(initialName: _userName, initialMode: _initialMode);
   }
 }
 
@@ -352,7 +358,7 @@ class _OnboardingSlide {
 class _OnboardingScreen extends StatefulWidget {
   const _OnboardingScreen({required this.onFinish});
 
-  final VoidCallback onFinish;
+  final void Function(String fullName, AccountMode mode) onFinish;
 
   @override
   State<_OnboardingScreen> createState() => _OnboardingScreenState();
@@ -360,6 +366,11 @@ class _OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<_OnboardingScreen> {
   final _controller = PageController();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  AccountMode _selectedMode = AccountMode.individual;
+  String? _formError;
   int _page = 0;
 
   static const _slides = [
@@ -367,7 +378,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
       tag: 'RIDE ABUJA',
       title: 'Move across Abuja with ease',
       body:
-          'Request Economy, Comfort, Premium, or SUV rides, see vehicles around you, and call or message your driver in-app.',
+          'Request Economy, Comfort, Premium, or SUV rides, see real cars around you, and call or message your driver in-app.',
       icon: Icons.directions_car_rounded,
       accentColor: KonectaColors.primary,
     ),
@@ -389,26 +400,37 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
     ),
   ];
 
+  int get _totalPages => _slides.length + 1;
+
   @override
   void dispose() {
     _controller.dispose();
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
   void _next() {
-    if (_page < _slides.length - 1) {
+    if (_page < _totalPages - 1) {
       _controller.nextPage(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
     } else {
-      widget.onFinish();
+      final name = _nameController.text.trim();
+      final phone = _phoneController.text.trim();
+      if (name.isEmpty || phone.isEmpty) {
+        setState(() => _formError = 'Please enter your name and phone number to sign up.');
+        return;
+      }
+      widget.onFinish(name, _selectedMode);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _page == _slides.length - 1;
+    final isLast = _page == _totalPages - 1;
     return Scaffold(
       backgroundColor: KonectaColors.surface,
       body: SafeArea(
@@ -435,7 +457,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                     ],
                   ),
                   TextButton(
-                    onPressed: widget.onFinish,
+                    onPressed: () => widget.onFinish('', _selectedMode),
                     child: const Text(
                       'Skip',
                       style: TextStyle(
@@ -449,9 +471,114 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               Expanded(
                 child: PageView.builder(
                   controller: _controller,
-                  itemCount: _slides.length,
+                  itemCount: _totalPages,
                   onPageChanged: (index) => setState(() => _page = index),
                   itemBuilder: (_, index) {
+                    if (index == _slides.length) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'CREATE ACCOUNT',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: KonectaColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Sign up for KONECTA',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: KonectaColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'One account for Abuja rides, 24/7 Emergency SOS, and hospitality.',
+                              style: TextStyle(fontSize: 13.5, color: KonectaColors.textMuted),
+                            ),
+                            const SizedBox(height: 18),
+                            TextField(
+                              controller: _nameController,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: InputDecoration(
+                                labelText: 'Full name',
+                                hintText: 'e.g., Ephraim Ogunlade',
+                                filled: true,
+                                fillColor: KonectaColors.background,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _phoneController,
+                              keyboardType: TextInputType.phone,
+                              decoration: InputDecoration(
+                                labelText: 'Phone number',
+                                hintText: '+234 803 000 0000',
+                                filled: true,
+                                fillColor: KonectaColors.background,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: InputDecoration(
+                                labelText: 'Email (optional)',
+                                hintText: 'you@example.com',
+                                filled: true,
+                                fillColor: KonectaColors.background,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Account type',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 8),
+                            SegmentedButton<AccountMode>(
+                              segments: const [
+                                ButtonSegment(value: AccountMode.individual, label: Text('Individual')),
+                                ButtonSegment(value: AccountMode.family, label: Text('Family')),
+                                ButtonSegment(value: AccountMode.corporate, label: Text('Corporate')),
+                              ],
+                              selected: {_selectedMode},
+                              onSelectionChanged: (s) => setState(() => _selectedMode = s.first),
+                            ),
+                            if (_formError != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _formError!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: KonectaColors.sos,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }
+
                     final slide = _slides[index];
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -514,7 +641,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               ),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_slides.length, (i) {
+                children: List.generate(_totalPages, (i) {
                   final active = i == _page;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
@@ -531,7 +658,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               const SizedBox(height: 22),
               FilledButton(
                 onPressed: _next,
-                child: Text(isLast ? 'Get Started' : 'Continue'),
+                child: Text(isLast ? 'Create Account & Continue' : 'Continue'),
               ),
             ],
           ),
@@ -542,7 +669,14 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
 }
 
 class KonectaShell extends StatefulWidget {
-  const KonectaShell({super.key});
+  const KonectaShell({
+    super.key,
+    this.initialName = 'Abuja Explorer',
+    this.initialMode = AccountMode.individual,
+  });
+
+  final String initialName;
+  final AccountMode initialMode;
 
   @override
   State<KonectaShell> createState() => _KonectaShellState();
@@ -567,6 +701,12 @@ class _KonectaShellState extends State<KonectaShell> {
   bool _driverAccepted = false;
 
   final List<ActivityItem> _activity = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _accountMode = widget.initialMode;
+  }
 
   @override
   void dispose() {
@@ -1170,6 +1310,15 @@ class _KonectaShellState extends State<KonectaShell> {
                 ],
               ),
               const SizedBox(height: 12),
+              Text(
+                'Welcome, ${widget.initialName.split(' ').first}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFD6ECF3),
+                ),
+              ),
+              const SizedBox(height: 2),
               const Text(
                 'Your city. Your safety.\nYour convenience.',
                 style: TextStyle(
@@ -1724,7 +1873,7 @@ class _KonectaShellState extends State<KonectaShell> {
                       child: Row(
                         children: [
                           Container(
-                            width: 48,
+                            width: 68,
                             height: 44,
                             decoration: BoxDecoration(
                               color: selected
@@ -1732,12 +1881,8 @@ class _KonectaShellState extends State<KonectaShell> {
                                   : KonectaColors.background,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Icon(
-                              tier.icon,
-                              color: selected
-                                  ? KonectaColors.primary
-                                  : KonectaColors.textPrimary,
-                            ),
+                            padding: const EdgeInsets.all(6),
+                            child: _VehicleIllustration(tierId: tier.id),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2385,23 +2530,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
                   top: top,
                   child: Transform.rotate(
                     angle: v.angle + math.sin(_tick + v.phase) * 0.12,
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0x400A485E)),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x28000000), blurRadius: 6, offset: Offset(0, 2)),
-                        ],
-                      ),
-                      child: Icon(
-                        v.isSuv ? Icons.airport_shuttle_rounded : Icons.directions_car_filled_rounded,
-                        size: 16,
-                        color: KonectaColors.primaryDark,
-                      ),
-                    ),
+                    child: _TopDownCarPin(isSuv: v.isSuv),
                   ),
                 );
               }),
@@ -2889,4 +3018,211 @@ class _DriverCallScreenState extends State<_DriverCallScreen> {
       ),
     );
   }
+}
+
+
+class _VehicleIllustration extends StatelessWidget {
+  const _VehicleIllustration({required this.tierId});
+
+  final String tierId;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _SideVehiclePainter(tierId: tierId),
+      size: const Size(56, 32),
+    );
+  }
+}
+
+class _SideVehiclePainter extends CustomPainter {
+  const _SideVehiclePainter({required this.tierId});
+
+  final String tierId;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    if (tierId == 'bike') {
+      // Quick Drop Motorbike silhouette
+      final wheelPaint = Paint()..color = const Color(0xFF1A252C);
+      canvas.drawCircle(Offset(w * 0.24, h * 0.72), h * 0.19, wheelPaint);
+      canvas.drawCircle(Offset(w * 0.76, h * 0.72), h * 0.19, wheelPaint);
+      canvas.drawCircle(Offset(w * 0.24, h * 0.72), h * 0.09, Paint()..color = Colors.white70);
+      canvas.drawCircle(Offset(w * 0.76, h * 0.72), h * 0.09, Paint()..color = Colors.white70);
+
+      final frame = Path()
+        ..moveTo(w * 0.24, h * 0.70)
+        ..lineTo(w * 0.44, h * 0.44)
+        ..lineTo(w * 0.64, h * 0.44)
+        ..lineTo(w * 0.76, h * 0.70);
+      canvas.drawPath(
+        frame,
+        Paint()
+          ..color = KonectaColors.primary
+          ..strokeWidth = 3.2
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.34, h * 0.36, w * 0.24, h * 0.12),
+          const Radius.circular(4),
+        ),
+        Paint()..color = KonectaColors.primaryDark,
+      );
+      return;
+    }
+
+    final isSuv = tierId == 'suv';
+    final isPremium = tierId == 'comfort';
+    final bodyColor = isSuv
+        ? const Color(0xFF1E2D36)
+        : isPremium
+            ? const Color(0xFFFFFFFF)
+            : const Color(0xFFDDE5EA);
+
+    // Soft ground shadow
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * 0.5, h * 0.84), width: w * 0.82, height: h * 0.16),
+      Paint()..color = const Color(0x22000000),
+    );
+
+    // Car body path
+    final body = Path()
+      ..moveTo(w * 0.08, h * 0.72)
+      ..lineTo(w * 0.10, h * 0.48)
+      ..quadraticBezierTo(w * 0.16, h * 0.44, w * 0.26, h * 0.44)
+      ..lineTo(w * 0.36, isSuv ? h * 0.20 : h * 0.23)
+      ..lineTo(isSuv ? w * 0.76 : w * 0.67, isSuv ? h * 0.20 : h * 0.23)
+      ..lineTo(isSuv ? w * 0.86 : w * 0.78, h * 0.44)
+      ..quadraticBezierTo(w * 0.92, h * 0.46, w * 0.93, h * 0.60)
+      ..lineTo(w * 0.91, h * 0.72)
+      ..close();
+
+    canvas.drawPath(body, Paint()..color = bodyColor);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..color = KonectaColors.primaryDark.withAlpha(70)
+        ..strokeWidth = 1.1
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Tinted cabin windows
+    final glass = Path()
+      ..moveTo(w * 0.30, h * 0.44)
+      ..lineTo(w * 0.38, isSuv ? h * 0.25 : h * 0.28)
+      ..lineTo(isSuv ? w * 0.72 : w * 0.64, isSuv ? h * 0.25 : h * 0.28)
+      ..lineTo(isSuv ? w * 0.79 : w * 0.73, h * 0.44)
+      ..close();
+    canvas.drawPath(glass, Paint()..color = const Color(0xFF284658));
+
+    // Headlight & taillight
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.86, h * 0.50, w * 0.06, h * 0.09),
+        const Radius.circular(2),
+      ),
+      Paint()..color = const Color(0xFFFEF08A),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.08, h * 0.50, w * 0.05, h * 0.09),
+        const Radius.circular(2),
+      ),
+      Paint()..color = KonectaColors.sos,
+    );
+
+    // Wheels + alloy rims
+    final tirePaint = Paint()..color = const Color(0xFF162026);
+    final rimPaint = Paint()..color = const Color(0xFFD0D8DE);
+    for (final cx in [w * 0.27, w * 0.75]) {
+      canvas.drawCircle(Offset(cx, h * 0.73), h * 0.16, tirePaint);
+      canvas.drawCircle(Offset(cx, h * 0.73), h * 0.08, rimPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SideVehiclePainter oldDelegate) => oldDelegate.tierId != tierId;
+}
+
+class _TopDownCarPin extends StatelessWidget {
+  const _TopDownCarPin({required this.isSuv});
+
+  final bool isSuv;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _TopDownCarPainter(isSuv: isSuv),
+      size: Size(isSuv ? 22 : 18, isSuv ? 38 : 34),
+    );
+  }
+}
+
+class _TopDownCarPainter extends CustomPainter {
+  const _TopDownCarPainter({required this.isSuv});
+
+  final bool isSuv;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Shadow
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(1.5, 2.5, w, h),
+        const Radius.circular(6),
+      ),
+      Paint()..color = const Color(0x33000000),
+    );
+
+    // Car shell
+    final bodyColor = isSuv ? KonectaColors.primaryDark : Colors.white;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, w, h),
+        const Radius.circular(6),
+      ),
+      Paint()..color = bodyColor,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, w, h),
+        const Radius.circular(6),
+      ),
+      Paint()
+        ..color = KonectaColors.primaryDark.withAlpha(80)
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Windshield & rear glass
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.16, h * 0.22, w * 0.68, h * 0.22),
+        const Radius.circular(2.5),
+      ),
+      Paint()..color = const Color(0xFF284658),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.18, h * 0.68, w * 0.64, h * 0.14),
+        const Radius.circular(2),
+      ),
+      Paint()..color = const Color(0xFF284658),
+    );
+
+    // Headlights
+    canvas.drawCircle(Offset(w * 0.22, h * 0.06), 1.6, Paint()..color = const Color(0xFFFEF08A));
+    canvas.drawCircle(Offset(w * 0.78, h * 0.06), 1.6, Paint()..color = const Color(0xFFFEF08A));
+  }
+
+  @override
+  bool shouldRepaint(covariant _TopDownCarPainter oldDelegate) => oldDelegate.isSuv != isSuv;
 }
