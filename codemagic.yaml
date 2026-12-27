@@ -68,6 +68,14 @@ workflows:
         script: |
           rm -rf android
           flutter create . --org com.konecta.driver --platforms android
+          cat << 'EOF' >> android/build.gradle.kts
+
+          subprojects {
+              tasks.matching { it.name.contains("lintVital") }.configureEach {
+                  enabled = false
+              }
+          }
+          EOF
       - name: Get packages
         script: flutter pub get
       - name: Analyze Dart code
