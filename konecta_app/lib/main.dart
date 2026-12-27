@@ -1,0 +1,2256 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const KonectaApp());
+}
+
+/// Design tokens matching the clean white + deep petrol-teal pill design system.
+class KonectaColors {
+  static const primary = Color(0xFF0A485E); // Deep petrol teal (CTAs, active pills, selected borders)
+  static const primaryDark = Color(0xFF102837); // Dark navy (destination callouts, headers)
+  static const primarySoft = Color(0xFFE6F0F4); // Subtle teal tint
+  static const surface = Color(0xFFFFFFFF);
+  static const background = Color(0xFFF4F6F8); // Cool light neutral canvas
+  static const pillNeutral = Color(0xFFF1F4F6); // Unselected chip / soft control fill
+  static const border = Color(0xFFE3E8EC);
+  static const textPrimary = Color(0xFF111C22);
+  static const textMuted = Color(0xFF667782);
+  static const sos = Color(0xFFD92626);
+  static const sosDeep = Color(0xFF991B1B);
+  static const sosSoft = Color(0xFFFEF2F2);
+}
+
+enum AccountMode { individual, family, corporate }
+
+class RideTier {
+  const RideTier({
+    required this.id,
+    required this.label,
+    required this.description,
+    required this.eta,
+    required this.seats,
+    required this.baseFare,
+    required this.perKm,
+    required this.icon,
+  });
+
+  final String id;
+  final String label;
+  final String description;
+  final String eta;
+  final int seats;
+  final int baseFare;
+  final int perKm;
+  final IconData icon;
+}
+
+class StayListing {
+  const StayListing({
+    required this.id,
+    required this.category,
+    required this.categoryLabel,
+    required this.name,
+    required this.district,
+    required this.rating,
+    required this.price,
+    required this.unit,
+    required this.description,
+  });
+
+  final String id;
+  final String category;
+  final String categoryLabel;
+  final String name;
+  final String district;
+  final String rating;
+  final int price;
+  final String unit;
+  final String description;
+}
+
+class ShieldPackage {
+  const ShieldPackage({
+    required this.id,
+    required this.mode,
+    required this.name,
+    required this.audience,
+    required this.monthlyPrice,
+    required this.features,
+  });
+
+  final String id;
+  final AccountMode mode;
+  final String name;
+  final String audience;
+  final int monthlyPrice;
+  final List<String> features;
+}
+
+class ActivityItem {
+  const ActivityItem({
+    required this.badge,
+    required this.title,
+    required this.meta,
+  });
+
+  final String badge;
+  final String title;
+  final String meta;
+}
+
+const _rideTiers = [
+  RideTier(
+    id: 'economy',
+    label: 'Economy',
+    description: 'Everyday affordable rides',
+    eta: '2 mins',
+    seats: 3,
+    baseFare: 1400,
+    perKm: 300,
+    icon: Icons.directions_car_filled_rounded,
+  ),
+  RideTier(
+    id: 'comfort',
+    label: 'Premium',
+    description: 'Ride in comfort & style',
+    eta: '3 mins',
+    seats: 4,
+    baseFare: 2200,
+    perKm: 450,
+    icon: Icons.time_to_leave_rounded,
+  ),
+  RideTier(
+    id: 'suv',
+    label: 'Luxury SUV',
+    description: 'Executive experience',
+    eta: '5 mins',
+    seats: 6,
+    baseFare: 4200,
+    perKm: 800,
+    icon: Icons.airport_shuttle_rounded,
+  ),
+  RideTier(
+    id: 'bike',
+    label: 'Quick Drop',
+    description: 'Fast solo Abuja trips',
+    eta: '2 mins',
+    seats: 1,
+    baseFare: 900,
+    perKm: 180,
+    icon: Icons.two_wheeler_rounded,
+  ),
+];
+
+const _stayListings = [
+  StayListing(
+    id: 'hilton-maitama',
+    category: 'hotels',
+    categoryLabel: 'Hotel',
+    name: 'Transcorp Hilton Abuja',
+    district: 'Maitama',
+    rating: '4.8',
+    price: 285000,
+    unit: '/ night',
+    description: '5-star landmark with diplomatic security, pool, and conference suites.',
+  ),
+  StayListing(
+    id: 'fraser-cbd',
+    category: 'hotels',
+    categoryLabel: 'Hotel',
+    name: 'Fraser Suites Abuja',
+    district: 'CBD',
+    rating: '4.9',
+    price: 245000,
+    unit: '/ night',
+    description: 'Serviced luxury suites in Central Business District for corporate stays.',
+  ),
+  StayListing(
+    id: 'wuse-loft',
+    category: 'shortlets',
+    categoryLabel: 'Short-let',
+    name: 'Aminu Kano Executive 2-Bed Loft',
+    district: 'Wuse II',
+    rating: '4.8',
+    price: 95000,
+    unit: '/ night',
+    description: '24/7 power, fiber Wi-Fi, smart access, and housekeeping.',
+  ),
+  StayListing(
+    id: 'jabi-studio',
+    category: 'shortlets',
+    categoryLabel: 'Short-let',
+    name: 'Jabi Lakefront Serviced Residence',
+    district: 'Jabi',
+    rating: '4.7',
+    price: 78000,
+    unit: '/ night',
+    description: 'Furnished waterfront apartment 4 mins from Jabi Lake Mall.',
+  ),
+  StayListing(
+    id: 'nkoyo-cbd',
+    category: 'restaurants',
+    categoryLabel: 'Restaurant',
+    name: 'Nkoyo Contemporary Nigerian',
+    district: 'CBD',
+    rating: '4.8',
+    price: 25000,
+    unit: 'avg / guest',
+    description: 'Refined Nigerian & West African dishes inside Ceddi Plaza.',
+  ),
+  StayListing(
+    id: 'skyline-wuse',
+    category: 'entertainment',
+    categoryLabel: 'Lounge & Nightlife',
+    name: 'Skyline Lounge & Terrace',
+    district: 'Wuse II',
+    rating: '4.6',
+    price: 35000,
+    unit: 'table deposit',
+    description: 'Curated nightlife, live DJ sets, and Ride Abuja safe-return.',
+  ),
+];
+
+const _packages = [
+  ShieldPackage(
+    id: 'individual',
+    mode: AccountMode.individual,
+    name: 'Individual Shield',
+    audience: 'Personal commuters & residents',
+    monthlyPrice: 4500,
+    features: [
+      '24/7 SOS monitoring desk & GPS escalation',
+      '24h / 48h responder location link',
+      'Silent SOS & 4-digit PIN cancellation',
+      'Priority Ride Abuja support',
+    ],
+  ),
+  ShieldPackage(
+    id: 'family',
+    mode: AccountMode.family,
+    name: 'Family Shield',
+    audience: 'Households (up to 5 members)',
+    monthlyPrice: 12000,
+    features: [
+      'Covers up to 5 family members',
+      'Automatic family contact live alerts',
+      'Consent-based emergency audio safeguard',
+      '5% savings on Stay Abuja short-lets',
+    ],
+  ),
+  ShieldPackage(
+    id: 'corporate',
+    mode: AccountMode.corporate,
+    name: 'Corporate & Organization',
+    audience: 'Companies, NGOs & diplomatic teams',
+    monthlyPrice: 45000,
+    features: [
+      'Staff SOS escalation & duty-of-care console',
+      'Consolidated ride invoicing & cost centers',
+      'ABV airport VIP transfer coordination',
+      'Corporate hotel & short-let rates',
+    ],
+  ),
+];
+
+String formatNgn(int amount) {
+  final str = amount.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    if (i > 0 && (str.length - i) % 3 == 0) {
+      buffer.write(',');
+    }
+    buffer.write(str[i]);
+  }
+  return '₦$buffer';
+}
+
+class KonectaApp extends StatelessWidget {
+  const KonectaApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'KONECTA',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: KonectaColors.primary,
+          primary: KonectaColors.primary,
+          surface: KonectaColors.surface,
+        ),
+        scaffoldBackgroundColor: KonectaColors.background,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: KonectaColors.surface,
+          foregroundColor: KonectaColors.textPrimary,
+          elevation: 0,
+          scrolledUnderElevation: 0.5,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: KonectaColors.primary,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(50),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: KonectaColors.textPrimary,
+            side: const BorderSide(color: KonectaColors.border, width: 1.2),
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 46),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+        ),
+      ),
+      home: const KonectaShell(),
+    );
+  }
+}
+
+class KonectaShell extends StatefulWidget {
+  const KonectaShell({super.key});
+
+  @override
+  State<KonectaShell> createState() => _KonectaShellState();
+}
+
+class _KonectaShellState extends State<KonectaShell> {
+  int _currentTab = 0;
+  AccountMode _accountMode = AccountMode.individual;
+  bool _silentSos = false;
+  int _shareHours = 24;
+  final String _sosPin = '1234';
+  bool _yearlyBilling = false;
+  String _stayCategory = 'all';
+
+  final _pickupController = TextEditingController(text: 'Wuse II — Aminu Kano');
+  final _destController = TextEditingController(text: 'Transcorp Hilton');
+  String _rideFilter = 'recommended'; // recommended | faster | cheaper
+  String _selectedTierId = 'comfort';
+  String _paymentMethod = 'Card';
+  int _fareOffset = 0;
+  bool _locatingDriver = false;
+  bool _driverAccepted = false;
+
+  final List<ActivityItem> _activity = [];
+
+  @override
+  void dispose() {
+    _pickupController.dispose();
+    _destController.dispose();
+    super.dispose();
+  }
+
+  String get _accountLabel {
+    switch (_accountMode) {
+      case AccountMode.individual:
+        return 'Individual';
+      case AccountMode.family:
+        return 'Family (5)';
+      case AccountMode.corporate:
+        return 'Corporate';
+    }
+  }
+
+  int _recommendedFare() {
+    final tier = _rideTiers.firstWhere((t) => t.id == _selectedTierId);
+    final raw = tier.baseFare + (tier.perKm * 5);
+    return ((raw / 100).round()) * 100;
+  }
+
+  int _currentOfferFare() {
+    final base = _recommendedFare() + _fareOffset;
+    return base < 1000 ? 1000 : base;
+  }
+
+  void _showToast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: KonectaColors.primaryDark,
+          shape: const StadiumBorder(),
+        ),
+      );
+  }
+
+  void _openAccountSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: KonectaColors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Choose Account Profile',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              _accountOption(
+                mode: AccountMode.individual,
+                title: 'Individual',
+                subtitle: 'Personal rides, Shield SOS & dining',
+              ),
+              _accountOption(
+                mode: AccountMode.family,
+                title: 'Family (up to 5 members)',
+                subtitle: 'Shared family SOS alerts & short-lets',
+              ),
+              _accountOption(
+                mode: AccountMode.corporate,
+                title: 'Corporate Organization',
+                subtitle: 'Consolidated billing & executive SOS',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _accountOption({
+    required AccountMode mode,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _accountMode == mode;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          setState(() => _accountMode = mode);
+          Navigator.pop(context);
+          _showToast('Switched to $title');
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: KonectaColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? KonectaColors.primary : KonectaColors.border,
+              width: selected ? 1.8 : 1,
+            ),
+            boxShadow: selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x180A485E),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted)),
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(Icons.check_circle_rounded, color: KonectaColors.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openSosSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: KonectaColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (context) => _SosBottomSheet(
+        silentMode: _silentSos,
+        shareHours: _shareHours,
+        pin: _sosPin,
+        onCancelWithPin: () {
+          Navigator.pop(context);
+          _showToast('SOS alert cancelled with PIN');
+        },
+      ),
+    );
+  }
+
+  void _openBookingSheet(StayListing listing) {
+    var addAirportPickup = false;
+    final guestsController = TextEditingController(text: '2');
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: KonectaColors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              0,
+              18,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${listing.categoryLabel} · ${listing.district}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: KonectaColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  listing.name,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${formatNgn(listing.price)} ${listing.unit} — ${listing.description}',
+                  style: const TextStyle(fontSize: 13, color: KonectaColors.textMuted),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: guestsController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Guests / Nights',
+                    filled: true,
+                    fillColor: KonectaColors.background,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: addAirportPickup,
+                  title: const Text(
+                    'Add ABV Airport Pickup (+₦14,000)',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  ),
+                  onChanged: (v) => setSheetState(() => addAirportPickup = v),
+                ),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: () {
+                    setState(() {
+                      _activity.insert(
+                        0,
+                        ActivityItem(
+                          badge: 'Stay · ${listing.categoryLabel}',
+                          title: listing.name,
+                          meta:
+                              '${guestsController.text} guests/nights${addAirportPickup ? ' + ABV Pickup' : ''}',
+                        ),
+                      );
+                    });
+                    Navigator.pop(ctx);
+                    _showToast('Booked ${listing.name}');
+                  },
+                  child: const Text('Confirm Booking'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screens = [
+      _buildHomeScreen(),
+      _buildRideScreen(),
+      _buildStayScreen(),
+      _buildPlansScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 16,
+        title: const Row(
+          children: [
+            Text(
+              'KONECTA',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.4,
+                color: KonectaColors.textPrimary,
+              ),
+            ),
+            SizedBox(width: 6),
+            Icon(Icons.circle, size: 7, color: KonectaColors.primary),
+            SizedBox(width: 6),
+            Text(
+              'Abuja',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: KonectaColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: _openAccountSheet,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: KonectaColors.pillNeutral,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: KonectaColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _accountLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: KonectaColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.keyboard_arrow_down_rounded, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: IndexedStack(index: _currentTab, children: screens),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openSosSheet,
+        backgroundColor: KonectaColors.sos,
+        foregroundColor: Colors.white,
+        elevation: 6,
+        shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 3.5)),
+        child: const Text(
+          'SOS',
+          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.6),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      bottomNavigationBar: BottomAppBar(
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 7,
+        color: KonectaColors.surface,
+        elevation: 8,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _navItem(icon: Icons.home_rounded, label: 'Home', index: 0),
+            _navItem(icon: Icons.directions_car_rounded, label: 'Ride', index: 1),
+            const SizedBox(width: 48),
+            _navItem(icon: Icons.hotel_rounded, label: 'Stay', index: 2),
+            _navItem(icon: Icons.verified_user_rounded, label: 'Plans', index: 3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navItem({required IconData icon, required String label, required int index}) {
+    final active = _currentTab == index;
+    final color = active ? KonectaColors.primary : KonectaColors.textMuted;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => _currentTab = index),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 1),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // -------------------- HOME SCREEN --------------------
+  Widget _buildHomeScreen() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 98),
+      children: [
+        // Clean Dark Petrol Hero Card
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [KonectaColors.primaryDark, KonectaColors.primary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x220A485E),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Abuja FCT',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$_accountLabel Shield',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Your city. Your safety.\nYour convenience.',
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Rounded White Quick Destination Sheet Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: KonectaColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: KonectaColors.border),
+            boxShadow: const [
+              BoxShadow(color: Color(0x0A102837), blurRadius: 16, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Where would you like to go?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _destController,
+                decoration: InputDecoration(
+                  hintText: 'Enter destination in Abuja',
+                  prefixIcon: const Icon(Icons.search_rounded, color: KonectaColors.primary),
+                  filled: true,
+                  fillColor: KonectaColors.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _pillChip('Airport (ABV)', false, () {
+                      setState(() => _destController.text = 'Nnamdi Azikiwe Airport (ABV)');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('Hilton Maitama', false, () {
+                      setState(() => _destController.text = 'Transcorp Hilton, Maitama');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('Jabi Mall', false, () {
+                      setState(() => _destController.text = 'Jabi Lake Mall');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('CBD', false, () {
+                      setState(() => _destController.text = 'Central Business District');
+                    }),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => setState(() => _currentTab = 1),
+                child: const Text('Find Ride'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Prominent SOS Card (distinct crimson for safety)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: KonectaColors.sosSoft,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFFECACA), width: 1.4),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'EMERGENCY SOS',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: KonectaColors.sosDeep,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      '24/7 GPS escalation for subscribed members.',
+                      style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Switch(
+                          value: _silentSos,
+                          activeTrackColor: KonectaColors.sos,
+                          onChanged: (v) => setState(() => _silentSos = v),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'Silent SOS',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              InkWell(
+                onTap: _openSosSheet,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: KonectaColors.sos,
+                    boxShadow: [
+                      BoxShadow(color: Color(0x40D92626), blurRadius: 16, offset: Offset(0, 6)),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'SOS',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Explore hospitality',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _currentTab = 2),
+              child: const Text('See all', style: TextStyle(color: KonectaColors.primary)),
+            ),
+          ],
+        ),
+        GridView.count(
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.5,
+          children: [
+            _hospTile(Icons.hotel_rounded, 'Hotels', 'Maitama · CBD', 'hotels'),
+            _hospTile(Icons.apartment_rounded, 'Shortlets', '1–4 Bed Homes', 'shortlets'),
+            _hospTile(Icons.restaurant_rounded, 'Restaurants', 'Reserve tables', 'restaurants'),
+            _hospTile(Icons.nightlife_rounded, 'Entertainment', 'Lounges & Events', 'entertainment'),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Your activity',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (_activity.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: KonectaColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: KonectaColors.border),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.info_outline_rounded, color: KonectaColors.primary),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Illustrative app concept, not a working booking or emergency service.',
+                    style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ..._activity.take(3).map(
+                (item) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: KonectaColors.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: KonectaColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(
+                        '${item.badge} · ${item.meta}',
+                        style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ],
+    );
+  }
+
+  Widget _pillChip(String label, bool active, VoidCallback onTap, {IconData? icon}) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: active ? KonectaColors.primary : KonectaColors.pillNeutral,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active ? KonectaColors.primary : KonectaColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: active ? Colors.white : KonectaColors.textPrimary,
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : KonectaColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _hospTile(IconData icon, String title, String subtitle, String category) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        setState(() {
+          _stayCategory = category;
+          _currentTab = 2;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: KonectaColors.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: KonectaColors.border),
+          boxShadow: const [
+            BoxShadow(color: Color(0x06102837), blurRadius: 10, offset: Offset(0, 3)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: KonectaColors.primary),
+            const SizedBox(height: 6),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            Text(subtitle, style: const TextStyle(fontSize: 11, color: KonectaColors.textMuted)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // -------------------- RIDE ABUJA SCREEN (Reference Style) --------------------
+  Widget _buildRideScreen() {
+    final offerFare = _currentOfferFare();
+    final recFare = _recommendedFare();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 98),
+      children: [
+        // Floating Driver Offer Card (matches Screen 3 of your reference design)
+        if (_locatingDriver || _driverAccepted) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KonectaColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: KonectaColors.border),
+              boxShadow: const [
+                BoxShadow(color: Color(0x14102837), blurRadius: 20, offset: Offset(0, 8)),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: KonectaColors.primarySoft,
+                      child: const Icon(Icons.person_rounded, color: KonectaColors.primary, size: 28),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Musa Ibrahim',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          ),
+                          const Text(
+                            'White Toyota Camry · ABJ-482',
+                            style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _driverAccepted ? 'Driver on the way · 4 mins' : '4 mins · 1.2 km away',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: KonectaColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: KonectaColors.primary,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        formatNgn(offerFare),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (!_driverAccepted)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            setState(() {
+                              _locatingDriver = false;
+                              _driverAccepted = false;
+                            });
+                            _showToast('Driver offer declined');
+                          },
+                          child: const Text('Decline'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            setState(() => _driverAccepted = true);
+                            _showToast('Ride confirmed with Musa Ibrahim');
+                          },
+                          child: const Text('Accept'),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Trip active in Abuja',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: KonectaColors.primary),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _locatingDriver = false;
+                          _driverAccepted = false;
+                        }),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // Live Abuja Map View with nearby animated vehicles & route
+        _AbujaMapView(
+          pickupLabel: _pickupController.text,
+          destinationLabel: _destController.text.isEmpty
+              ? 'Abuja Destination'
+              : _destController.text,
+          locating: _locatingDriver,
+          driverAccepted: _driverAccepted,
+          onCenterTap: () => _showToast('Centered on Wuse II, Abuja'),
+        ),
+        const SizedBox(height: 16),
+
+        // Main Choose a Ride White Sheet Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: KonectaColors.surface,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: KonectaColors.border),
+            boxShadow: const [
+              BoxShadow(color: Color(0x0A102837), blurRadius: 18, offset: Offset(0, 6)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Choose a ride:',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+
+              // Filter Chips: Recommended / Faster / Cheaper
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _pillChip(
+                      'Recommended',
+                      _rideFilter == 'recommended',
+                      () => setState(() => _rideFilter = 'recommended'),
+                      icon: Icons.star_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _pillChip(
+                      'Faster',
+                      _rideFilter == 'faster',
+                      () => setState(() => _rideFilter = 'faster'),
+                      icon: Icons.bolt_rounded,
+                    ),
+                    const SizedBox(width: 8),
+                    _pillChip(
+                      'Cheaper',
+                      _rideFilter == 'cheaper',
+                      () => setState(() => _rideFilter = 'cheaper'),
+                      icon: Icons.payments_outlined,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Clean Ride Option List (Selected has crisp petrol-teal border!)
+              ..._rideTiers.map((tier) {
+                final selected = _selectedTierId == tier.id;
+                final fare = ((tier.baseFare + (tier.perKm * 5)) / 100).round() * 100;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      setState(() {
+                        _selectedTierId = tier.id;
+                        _fareOffset = 0;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      decoration: BoxDecoration(
+                        color: KonectaColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: selected ? KonectaColors.primary : Colors.transparent,
+                          width: selected ? 1.6 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? KonectaColors.primarySoft
+                                  : KonectaColors.background,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              tier.icon,
+                              color: selected
+                                  ? KonectaColors.primary
+                                  : KonectaColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tier.label,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  tier.description,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: KonectaColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${tier.eta}  •  ${tier.seats} Seats',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: KonectaColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            formatNgn(fare),
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: KonectaColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+
+              const Divider(height: 18, color: KonectaColors.border),
+
+              // Payment Method | Add Promo Row
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _paymentMethod = _paymentMethod == 'Card'
+                              ? 'Transfer'
+                              : _paymentMethod == 'Transfer'
+                                  ? 'Cash'
+                                  : 'Card';
+                        });
+                      },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            _paymentMethod,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(width: 1, height: 20, color: KonectaColors.border),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _showToast('Promo code applied (Demo)'),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.local_offer_outlined, size: 18),
+                          SizedBox(width: 6),
+                          Text(
+                            'Add Promo',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // Signature Fare Stepper (- ₦3,500 +)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _stepperCircle(
+                    icon: Icons.remove_rounded,
+                    onTap: () => setState(() => _fareOffset -= 200),
+                  ),
+                  Column(
+                    children: [
+                      Text(
+                        formatNgn(offerFare),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: KonectaColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Recommended fare: ${formatNgn(recFare)}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: KonectaColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  _stepperCircle(
+                    icon: Icons.add_rounded,
+                    onTap: () => setState(() => _fareOffset += 200),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              FilledButton(
+                onPressed: () {
+                  setState(() {
+                    _locatingDriver = true;
+                    _driverAccepted = false;
+                    _activity.insert(
+                      0,
+                      ActivityItem(
+                        badge: 'Ride Abuja',
+                        title: _destController.text,
+                        meta: '${formatNgn(offerFare)} · $_paymentMethod',
+                      ),
+                    );
+                  });
+                  _showToast('Offer sent to nearby Abuja drivers');
+                },
+                child: const Text('Find Driver'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stepperCircle({required IconData icon, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: KonectaColors.surface,
+          border: Border.all(color: KonectaColors.border, width: 1.2),
+        ),
+        child: Icon(icon, color: KonectaColors.textPrimary),
+      ),
+    );
+  }
+
+  // -------------------- STAY ABUJA SCREEN --------------------
+  Widget _buildStayScreen() {
+    final filtered = _stayCategory == 'all'
+        ? _stayListings
+        : _stayListings.where((item) => item.category == _stayCategory).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
+      children: [
+        const Text(
+          'Stay Abuja',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final cat in [
+                ['all', 'All'],
+                ['hotels', 'Hotels'],
+                ['shortlets', 'Shortlets'],
+                ['restaurants', 'Restaurants'],
+                ['entertainment', 'Lounges'],
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: _pillChip(
+                    cat[1],
+                    _stayCategory == cat[0],
+                    () => setState(() => _stayCategory = cat[0]),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...filtered.map(
+          (item) => Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KonectaColors.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: KonectaColors.border),
+              boxShadow: const [
+                BoxShadow(color: Color(0x06102837), blurRadius: 12, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${item.categoryLabel} · ${item.district}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: KonectaColors.primary,
+                      ),
+                    ),
+                    Text('★ ${item.rating}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(item.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                  item.description,
+                  style: const TextStyle(fontSize: 13, color: KonectaColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${formatNgn(item.price)} ${item.unit}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: KonectaColors.primary,
+                      ),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(100, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                      ),
+                      onPressed: () => _openBookingSheet(item),
+                      child: Text(item.category == 'restaurants' ? 'Reserve' : 'Book'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // -------------------- PLANS & ROADMAP SCREEN --------------------
+  Widget _buildPlansScreen() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
+      children: [
+        const Text(
+          'Plans & Roadmap',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Monthly')),
+            ButtonSegment(value: true, label: Text('Yearly (-20%)')),
+          ],
+          selected: {_yearlyBilling},
+          onSelectionChanged: (set) => setState(() => _yearlyBilling = set.first),
+        ),
+        const SizedBox(height: 12),
+        ..._packages.map((pkg) {
+          final selected = _accountMode == pkg.mode;
+          final price = _yearlyBilling
+              ? (pkg.monthlyPrice * 12 * 0.8).round()
+              : pkg.monthlyPrice;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: KonectaColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: selected ? KonectaColors.primary : KonectaColors.border,
+                width: selected ? 1.8 : 1,
+              ),
+              boxShadow: const [
+                BoxShadow(color: Color(0x06102837), blurRadius: 12, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pkg.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                Text(pkg.audience, style: const TextStyle(color: KonectaColors.textMuted)),
+                const SizedBox(height: 6),
+                Text(
+                  '${formatNgn(price)} / ${_yearlyBilling ? 'yr' : 'mo'}',
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: KonectaColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ...pkg.features.map(
+                  (f) => Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text('• $f', style: const TextStyle(fontSize: 13)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (selected)
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                    onPressed: () {},
+                    child: const Text('Active Package'),
+                  )
+                else
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => _accountMode = pkg.mode);
+                      _showToast('Activated ${pkg.name}');
+                    },
+                    child: Text('Activate ${pkg.name}'),
+                  ),
+              ],
+            ),
+          );
+        }),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: KonectaColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: KonectaColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'SOS Location Sharing Window',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 24, label: Text('24 hours')),
+                  ButtonSegment(value: 48, label: Text('48 hours')),
+                ],
+                selected: {_shareHours},
+                onSelectionChanged: (s) => setState(() => _shareHours = s.first),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SosBottomSheet extends StatefulWidget {
+  const _SosBottomSheet({
+    required this.silentMode,
+    required this.shareHours,
+    required this.pin,
+    required this.onCancelWithPin,
+  });
+
+  final bool silentMode;
+  final int shareHours;
+  final String pin;
+  final VoidCallback onCancelWithPin;
+
+  @override
+  State<_SosBottomSheet> createState() => _SosBottomSheetState();
+}
+
+class _SosBottomSheetState extends State<_SosBottomSheet> {
+  final _pinController = TextEditingController();
+  Timer? _timer;
+  int _countdown = 5;
+  bool _partnerAcknowledged = false;
+  String? _pinError;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_countdown <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _countdown = 0);
+      } else {
+        if (mounted) setState(() => _countdown--);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dispatched = _countdown == 0;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          18,
+          18,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: KonectaColors.sos,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.silentMode
+                        ? 'SILENT SOS MODE · DEMO'
+                        : 'EMERGENCY PROTOCOL · DEMO',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white70,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Emergency SOS Activated',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Text(
+                    'GPS Locked: Wuse II · ${widget.shareHours}h share window',
+                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              dispatched
+                  ? 'Contacts & KONECTA 24/7 Desk notified.'
+                  : 'Alerting contacts & 24/7 Desk in ${_countdown}s...',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _partnerAcknowledged
+                  ? 'Security / Police Partner: Acknowledged'
+                  : 'Security / Police Partner: Not yet acknowledged',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: _partnerAcknowledged ? KonectaColors.primary : Colors.orange.shade800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => setState(() => _partnerAcknowledged = true),
+              child: const Text('Simulate Partner Acknowledgment'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _pinController,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              decoration: InputDecoration(
+                labelText: 'Cancel false alarm with PIN (Demo: ${widget.pin})',
+                errorText: _pinError,
+                filled: true,
+                fillColor: KonectaColors.background,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            FilledButton(
+              onPressed: () {
+                if (_pinController.text.trim() != widget.pin) {
+                  setState(() => _pinError = 'Incorrect PIN. Demo PIN is ${widget.pin}.');
+                  return;
+                }
+                widget.onCancelWithPin();
+              },
+              child: const Text('Cancel SOS with PIN'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _MapVehicle {
+  const _MapVehicle({
+    required this.baseX,
+    required this.baseY,
+    required this.angle,
+    required this.isSuv,
+    required this.driftAmp,
+    required this.phase,
+  });
+
+  final double baseX;
+  final double baseY;
+  final double angle;
+  final bool isSuv;
+  final double driftAmp;
+  final double phase;
+}
+
+class _AbujaMapView extends StatefulWidget {
+  const _AbujaMapView({
+    required this.pickupLabel,
+    required this.destinationLabel,
+    required this.locating,
+    required this.driverAccepted,
+    required this.onCenterTap,
+  });
+
+  final String pickupLabel;
+  final String destinationLabel;
+  final bool locating;
+  final bool driverAccepted;
+  final VoidCallback onCenterTap;
+
+  @override
+  State<_AbujaMapView> createState() => _AbujaMapViewState();
+}
+
+class _AbujaMapViewState extends State<_AbujaMapView> {
+  static const _vehicles = [
+    _MapVehicle(baseX: 0.24, baseY: 0.42, angle: 0.45, isSuv: false, driftAmp: 0.035, phase: 0.0),
+    _MapVehicle(baseX: 0.62, baseY: 0.36, angle: -0.6, isSuv: true, driftAmp: 0.04, phase: 1.4),
+    _MapVehicle(baseX: 0.72, baseY: 0.66, angle: 2.3, isSuv: false, driftAmp: 0.03, phase: 2.6),
+    _MapVehicle(baseX: 0.18, baseY: 0.72, angle: -1.1, isSuv: false, driftAmp: 0.032, phase: 3.8),
+    _MapVehicle(baseX: 0.48, baseY: 0.22, angle: 0.9, isSuv: true, driftAmp: 0.025, phase: 5.0),
+  ];
+
+  Timer? _timer;
+  double _tick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+      if (mounted) {
+        setState(() => _tick += 0.1);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final statusText = widget.driverAccepted
+        ? 'Driver approaching · 4 mins'
+        : widget.locating
+            ? 'Locating driver nearby…'
+            : '${_vehicles.length} vehicles nearby';
+
+    return Container(
+      height: 290,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: KonectaColors.border),
+        boxShadow: const [
+          BoxShadow(color: Color(0x12102837), blurRadius: 18, offset: Offset(0, 6)),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          final radarScale = widget.locating ? (0.85 + 0.2 * math.sin(_tick * 2.2)) : 1.0;
+
+          return Stack(
+            children: [
+              // Stylized Abuja map base + route polyline
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _AbujaMapPainter(
+                    showRadar: widget.locating || !widget.driverAccepted,
+                    radarScale: radarScale,
+                  ),
+                ),
+              ),
+
+              // Nearby animated vehicles
+              ..._vehicles.map((v) {
+                final dx = math.cos(_tick + v.phase) * v.driftAmp;
+                final dy = math.sin(_tick * 0.8 + v.phase) * (v.driftAmp * 0.7);
+                final left = (v.baseX + dx) * w - 14;
+                final top = (v.baseY + dy) * h - 14;
+                return Positioned(
+                  left: left,
+                  top: top,
+                  child: Transform.rotate(
+                    angle: v.angle + math.sin(_tick + v.phase) * 0.12,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0x400A485E)),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x28000000), blurRadius: 6, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: Icon(
+                        v.isSuv ? Icons.airport_shuttle_rounded : Icons.directions_car_filled_rounded,
+                        size: 16,
+                        color: KonectaColors.primaryDark,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+
+              // Destination pin & dark navy callout chip (top right)
+              Positioned(
+                top: 16,
+                right: 14,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 185),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: KonectaColors.primaryDark,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x30000000), blurRadius: 10, offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Destination',
+                        style: TextStyle(fontSize: 9.5, color: Colors.white70),
+                      ),
+                      Text(
+                        widget.destinationLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Live status pill (top left)
+              Positioned(
+                top: 16,
+                left: 14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xF2FFFFFF),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: widget.locating ? Colors.orange : const Color(0xFF16A34A),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        statusText,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: KonectaColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // User pickup marker (center-ish)
+              Positioned(
+                left: w * 0.36 - 17,
+                top: h * 0.56 - 17,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: KonectaColors.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x330A485E), blurRadius: 10, offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: const Icon(Icons.navigation_rounded, color: Colors.white, size: 16),
+                ),
+              ),
+
+              // White Pick up point callout
+              Positioned(
+                left: 14,
+                bottom: 14,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 205),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x20000000), blurRadius: 10, offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pick up point',
+                        style: TextStyle(fontSize: 9.5, color: KonectaColors.textMuted),
+                      ),
+                      Text(
+                        widget.pickupLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: KonectaColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Circular center-on-me button (bottom right)
+              Positioned(
+                right: 14,
+                bottom: 14,
+                child: InkWell(
+                  onTap: widget.onCenterTap,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.my_location_rounded,
+                      color: KonectaColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AbujaMapPainter extends CustomPainter {
+  const _AbujaMapPainter({required this.showRadar, required this.radarScale});
+
+  final bool showRadar;
+  final double radarScale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Base map land
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFECEFE9),
+    );
+
+    // Park blocks
+    final parkPaint = Paint()..color = const Color(0xFFD5E6D4);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.04, h * 0.16, w * 0.24, h * 0.22),
+        const Radius.circular(18),
+      ),
+      parkPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.72, h * 0.34, w * 0.24, h * 0.24),
+        const Radius.circular(18),
+      ),
+      parkPaint,
+    );
+
+    // Secondary street grid
+    final streetPaint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(Offset(0, h * 0.3), Offset(w, h * 0.42), streetPaint);
+    canvas.drawLine(Offset(0, h * 0.72), Offset(w, h * 0.58), streetPaint);
+    canvas.drawLine(Offset(w * 0.26, 0), Offset(w * 0.16, h), streetPaint);
+    canvas.drawLine(Offset(w * 0.62, 0), Offset(w * 0.76, h), streetPaint);
+
+    // Main Abuja arterial highway
+    final highwayPaint = Paint()
+      ..color = const Color(0xFFFBFBFB)
+      ..strokeWidth = 11
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(w * 0.08, h * 0.92), Offset(w * 0.88, h * 0.1), highwayPaint);
+
+    // District labels
+    void drawLabel(String text, double x, double y) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF7A8B84),
+            letterSpacing: 0.7,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(x, y));
+    }
+
+    drawLabel('MAITAMA', w * 0.42, h * 0.09);
+    drawLabel('WUSE II', w * 0.12, h * 0.52);
+    drawLabel('CBD', w * 0.56, h * 0.55);
+    drawLabel('ASOKORO', w * 0.76, h * 0.72);
+
+    // Soft radar pulse ring around pickup
+    if (showRadar) {
+      final center = Offset(w * 0.36, h * 0.56);
+      canvas.drawCircle(
+        center,
+        58 * radarScale,
+        Paint()..color = const Color(0x1A0A485E),
+      );
+      canvas.drawCircle(
+        center,
+        58 * radarScale,
+        Paint()
+          ..color = const Color(0x400A485E)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+
+    // Active route polyline (pickup -> destination)
+    final routePath = Path()
+      ..moveTo(w * 0.36, h * 0.56)
+      ..lineTo(w * 0.49, h * 0.40)
+      ..lineTo(w * 0.64, h * 0.28)
+      ..lineTo(w * 0.71, h * 0.20);
+
+    canvas.drawPath(
+      routePath,
+      Paint()
+        ..color = KonectaColors.primary
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke,
+    );
+
+    // Destination node circle
+    final destCenter = Offset(w * 0.71, h * 0.20);
+    canvas.drawCircle(destCenter, 7, Paint()..color = KonectaColors.primaryDark);
+    canvas.drawCircle(destCenter, 3.5, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AbujaMapPainter oldDelegate) {
+    return oldDelegate.radarScale != radarScale || oldDelegate.showRadar != showRadar;
+  }
+}

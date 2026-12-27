@@ -1,0 +1,56 @@
+# Codemagic Cloud Build Configuration for KONECTA
+# Builds Android (.aab/.apk) and iOS (.ipa) on Codemagic's newer macOS runners
+# so you don't need Xcode or large local SDKs on a 2015 Mac.
+
+workflows:
+  konecta-android:
+    name: KONECTA Android Build
+    max_build_duration: 30
+    instance_type: linux_x2
+    working_directory: konecta_app
+    environment:
+      flutter: stable
+    scripts:
+      - name: Generate Android project files if missing
+        script: |
+          if [ ! -d "android" ]; then
+            flutter create . --org com.konecta.app --platforms android
+          fi
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze Dart code
+        script: flutter analyze
+      - name: Build Android APK (release)
+        script: flutter build apk --release
+      - name: Build Android App Bundle (Play Store)
+        script: flutter build appbundle --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/release/*.aab
+
+  konecta-ios:
+    name: KONECTA iOS Build
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    working_directory: konecta_app
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Generate iOS project files if missing
+        script: |
+          if [ ! -d "ios" ]; then
+            flutter create . --org com.konecta.app --platforms ios
+          fi
+      - name: Get packages
+        script: flutter pub get
+      - name: Analyze Dart code
+        script: flutter analyze
+      - name: Build iOS Simulator / Unsigned IPA check
+        script: |
+          flutter build ios --release --no-codesign
+          mkdir -p build/ios/ipa
+          cp -r build/ios/iphoneos/Runner.app Payload.app 2>/dev/null || true
+    artifacts:
+      - build/ios/iphoneos/*.app
