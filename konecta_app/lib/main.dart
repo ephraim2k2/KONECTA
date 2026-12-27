@@ -1101,10 +1101,10 @@ class _KonectaShellState extends State<KonectaShell> {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
+                    const CircleAvatar(
                       radius: 26,
                       backgroundColor: KonectaColors.primarySoft,
-                      child: const Icon(Icons.person_rounded, color: KonectaColors.primary, size: 28),
+                      child: Icon(Icons.person_rounded, color: KonectaColors.primary, size: 28),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
