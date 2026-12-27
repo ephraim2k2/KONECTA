@@ -788,6 +788,18 @@ class _KonectaShellState extends State<KonectaShell> {
   bool _driverAccepted = false;
 
   final List<ActivityItem> _activity = [];
+  final List<Map<String, String>> _contacts = [
+    {'name': 'Fatima Danladi', 'phone': '+234 803 412 8890', 'role': 'Spouse'},
+    {'name': 'Tunde Adeyemi', 'phone': '+234 809 771 2201', 'role': 'Trusted Contact'},
+  ];
+
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+  Color get _cardBg => Theme.of(context).colorScheme.surface;
+  Color get _borderCol => _isDark ? const Color(0xFF20372E) : KonectaColors.border;
+  Color get _subtleBg => _isDark ? const Color(0xFF182B24) : KonectaColors.background;
+  Color get _textCol => _isDark ? const Color(0xFFF1F7F4) : KonectaColors.textPrimary;
+  Color get _sosBg => _isDark ? const Color(0xFF271416) : KonectaColors.sosSoft;
+  Color get _sosBorder => _isDark ? const Color(0xFF5C2327) : const Color(0xFFFECACA);
 
   @override
   void initState() {
@@ -846,7 +858,7 @@ class _KonectaShellState extends State<KonectaShell> {
   void _openAccountSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: KonectaColors.surface,
+      backgroundColor: _cardBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -903,10 +915,10 @@ class _KonectaShellState extends State<KonectaShell> {
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: KonectaColors.surface,
+            color: _cardBg,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? KonectaColors.primary : KonectaColors.border,
+              color: selected ? KonectaColors.primary : _borderCol,
               width: selected ? 1.8 : 1,
             ),
             boxShadow: selected
@@ -940,13 +952,104 @@ class _KonectaShellState extends State<KonectaShell> {
     );
   }
 
+  void _openAddContactDialog() {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final roleCtrl = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _cardBg,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            0,
+            18,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Add Emergency Contact',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Full name',
+                  filled: true,
+                  fillColor: _subtleBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: 'Phone number',
+                  filled: true,
+                  fillColor: _subtleBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: roleCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Relationship',
+                  filled: true,
+                  fillColor: _subtleBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) return;
+                  setState(() {
+                    _contacts.add({
+                      'name': nameCtrl.text.trim(),
+                      'phone': phoneCtrl.text.trim(),
+                      'role': roleCtrl.text.trim().isEmpty ? 'Contact' : roleCtrl.text.trim(),
+                    });
+                  });
+                  Navigator.pop(ctx);
+                  _showToast('Added ${nameCtrl.text.trim()}');
+                },
+                child: const Text('Save Contact'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openSosSheet() {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
-      backgroundColor: KonectaColors.surface,
+      backgroundColor: _cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -968,7 +1071,7 @@ class _KonectaShellState extends State<KonectaShell> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: KonectaColors.surface,
+      backgroundColor: _cardBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -1011,7 +1114,7 @@ class _KonectaShellState extends State<KonectaShell> {
                   decoration: InputDecoration(
                     labelText: 'Guests / Nights',
                     filled: true,
-                    fillColor: KonectaColors.background,
+                    fillColor: _subtleBg,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -1064,7 +1167,7 @@ class _KonectaShellState extends State<KonectaShell> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: KonectaColors.surface,
+      backgroundColor: _cardBg,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -1125,7 +1228,7 @@ class _KonectaShellState extends State<KonectaShell> {
                       ),
                     ],
                   ),
-                  const Divider(height: 20, color: KonectaColors.border),
+                  const Divider(height: 20),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 220),
                     child: ListView.builder(
@@ -1139,14 +1242,14 @@ class _KonectaShellState extends State<KonectaShell> {
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             decoration: BoxDecoration(
-                              color: isMe ? KonectaColors.primary : KonectaColors.background,
+                              color: isMe ? KonectaColors.primary : _subtleBg,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
                               messages[i]['text'] ?? '',
                               style: TextStyle(
                                 fontSize: 13.5,
-                                color: isMe ? Colors.white : KonectaColors.textPrimary,
+                                color: isMe ? Colors.white : _textCol,
                               ),
                             ),
                           ),
@@ -1182,7 +1285,7 @@ class _KonectaShellState extends State<KonectaShell> {
                           decoration: InputDecoration(
                             hintText: 'Message Musa...',
                             filled: true,
-                            fillColor: KonectaColors.background,
+                            fillColor: _subtleBg,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(999),
                               borderSide: BorderSide.none,
@@ -1430,13 +1533,13 @@ class _KonectaShellState extends State<KonectaShell> {
         ),
         const SizedBox(height: 14),
 
-        // Rounded White Quick Destination Sheet Card
+        // Rounded Quick Destination Sheet Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: KonectaColors.surface,
+            color: _cardBg,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: KonectaColors.border),
+            border: Border.all(color: _borderCol),
             boxShadow: const [
               BoxShadow(color: Color(0x0A102837), blurRadius: 16, offset: Offset(0, 4)),
             ],
@@ -1455,7 +1558,7 @@ class _KonectaShellState extends State<KonectaShell> {
                   hintText: 'Enter destination in Abuja',
                   prefixIcon: const Icon(Icons.search_rounded, color: KonectaColors.primary),
                   filled: true,
-                  fillColor: KonectaColors.background,
+                  fillColor: _subtleBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(999),
                     borderSide: BorderSide.none,
@@ -1500,9 +1603,9 @@ class _KonectaShellState extends State<KonectaShell> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: KonectaColors.sosSoft,
+            color: _sosBg,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFFECACA), width: 1.4),
+            border: Border.all(color: _sosBorder, width: 1.4),
           ),
           child: Row(
             children: [
@@ -1608,9 +1711,9 @@ class _KonectaShellState extends State<KonectaShell> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: KonectaColors.surface,
+              color: _cardBg,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: KonectaColors.border),
+              border: Border.all(color: _borderCol),
             ),
             child: const Row(
               children: [
@@ -1631,9 +1734,9 @@ class _KonectaShellState extends State<KonectaShell> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: KonectaColors.surface,
+                    color: _cardBg,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: KonectaColors.border),
+                    border: Border.all(color: _borderCol),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1658,10 +1761,10 @@ class _KonectaShellState extends State<KonectaShell> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: active ? KonectaColors.primary : KonectaColors.pillNeutral,
+          color: active ? KonectaColors.primary : _subtleBg,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: active ? KonectaColors.primary : KonectaColors.border,
+            color: active ? KonectaColors.primary : _borderCol,
           ),
         ),
         child: Row(
@@ -1671,7 +1774,7 @@ class _KonectaShellState extends State<KonectaShell> {
               Icon(
                 icon,
                 size: 14,
-                color: active ? Colors.white : KonectaColors.textPrimary,
+                color: active ? Colors.white : _textCol,
               ),
               const SizedBox(width: 5),
             ],
@@ -1680,7 +1783,7 @@ class _KonectaShellState extends State<KonectaShell> {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: active ? Colors.white : KonectaColors.textPrimary,
+                color: active ? Colors.white : _textCol,
               ),
             ),
           ],
@@ -1701,9 +1804,9 @@ class _KonectaShellState extends State<KonectaShell> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: KonectaColors.surface,
+          color: _cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: KonectaColors.border),
+          border: Border.all(color: _borderCol),
           boxShadow: const [
             BoxShadow(color: Color(0x06102837), blurRadius: 10, offset: Offset(0, 3)),
           ],
@@ -1730,14 +1833,14 @@ class _KonectaShellState extends State<KonectaShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 98),
       children: [
-        // Floating Driver Offer Card (matches Screen 3 of your reference design)
+        // Floating Driver Offer Card
         if (_locatingDriver || _driverAccepted) ...[
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: KonectaColors.surface,
+              color: _cardBg,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: KonectaColors.border),
+              border: Border.all(color: _borderCol),
               boxShadow: const [
                 BoxShadow(color: Color(0x14102837), blurRadius: 20, offset: Offset(0, 8)),
               ],
@@ -1897,13 +2000,13 @@ class _KonectaShellState extends State<KonectaShell> {
         ),
         const SizedBox(height: 16),
 
-        // Main Choose a Ride White Sheet Card
+        // Main Choose a Ride Sheet Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: KonectaColors.surface,
+            color: _cardBg,
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: KonectaColors.border),
+            border: Border.all(color: _borderCol),
             boxShadow: const [
               BoxShadow(color: Color(0x0A102837), blurRadius: 18, offset: Offset(0, 6)),
             ],
@@ -1964,7 +2067,7 @@ class _KonectaShellState extends State<KonectaShell> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                       decoration: BoxDecoration(
-                        color: KonectaColors.surface,
+                        color: _cardBg,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: selected ? KonectaColors.primary : Colors.transparent,
@@ -1979,7 +2082,7 @@ class _KonectaShellState extends State<KonectaShell> {
                             decoration: BoxDecoration(
                               color: selected
                                   ? KonectaColors.primarySoft
-                                  : KonectaColors.background,
+                                  : _subtleBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: const EdgeInsets.all(6),
@@ -2017,10 +2120,10 @@ class _KonectaShellState extends State<KonectaShell> {
                           ),
                           Text(
                             formatNgn(fare),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w800,
-                              color: KonectaColors.textPrimary,
+                              color: _textCol,
                             ),
                           ),
                         ],
@@ -2030,7 +2133,7 @@ class _KonectaShellState extends State<KonectaShell> {
                 );
               }),
 
-              const Divider(height: 18, color: KonectaColors.border),
+              Divider(height: 18, color: _borderCol),
 
               // Payment Method | Add Promo Row
               Row(
@@ -2059,7 +2162,7 @@ class _KonectaShellState extends State<KonectaShell> {
                       ),
                     ),
                   ),
-                  Container(width: 1, height: 20, color: KonectaColors.border),
+                  Container(width: 1, height: 20, color: _borderCol),
                   Expanded(
                     child: InkWell(
                       onTap: () => _showToast('Promo code applied (Demo)'),
@@ -2092,10 +2195,10 @@ class _KonectaShellState extends State<KonectaShell> {
                     children: [
                       Text(
                         formatNgn(offerFare),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
-                          color: KonectaColors.textPrimary,
+                          color: _textCol,
                         ),
                       ),
                       Text(
@@ -2149,10 +2252,10 @@ class _KonectaShellState extends State<KonectaShell> {
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: KonectaColors.surface,
-          border: Border.all(color: KonectaColors.border, width: 1.2),
+          color: _cardBg,
+          border: Border.all(color: _borderCol, width: 1.2),
         ),
-        child: Icon(icon, color: KonectaColors.textPrimary),
+        child: Icon(icon, color: _textCol),
       ),
     );
   }
@@ -2199,9 +2302,9 @@ class _KonectaShellState extends State<KonectaShell> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: KonectaColors.surface,
+              color: _cardBg,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: KonectaColors.border),
+              border: Border.all(color: _borderCol),
               boxShadow: const [
                 BoxShadow(color: Color(0x06102837), blurRadius: 12, offset: Offset(0, 4)),
               ],
@@ -2496,7 +2599,7 @@ class _KonectaShellState extends State<KonectaShell> {
                 if (selected)
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                    onPressed: () {},
+                    onPressed: null,
                     child: const Text('Active Package'),
                   )
                 else
@@ -2514,9 +2617,9 @@ class _KonectaShellState extends State<KonectaShell> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: KonectaColors.surface,
+            color: cardColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: KonectaColors.border),
+            border: Border.all(color: borderColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2534,6 +2637,52 @@ class _KonectaShellState extends State<KonectaShell> {
                 selected: {_shareHours},
                 onSelectionChanged: (s) => setState(() => _shareHours = s.first),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Emergency Contacts',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  TextButton(
+                    onPressed: _openAddContactDialog,
+                    child: const Text('+ Add'),
+                  ),
+                ],
+              ),
+              ..._contacts.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final c = entry.value;
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(c['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${c['role']} · ${c['phone']}',
+                    style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    onPressed: () {
+                      setState(() => _contacts.removeAt(idx));
+                      _showToast('Removed emergency contact');
+                    },
+                  ),
+                );
+              }),
             ],
           ),
         ),

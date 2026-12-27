@@ -1076,6 +1076,14 @@
     };
 
     document.getElementById('onboard-skip-btn').addEventListener('click', finishOnboarding);
+    document.getElementById('replay-onboarding-btn').addEventListener('click', () => {
+      onboardIndex = 0;
+      try {
+        localStorage.removeItem('konecta_onboarded_v1');
+      } catch (_) {}
+      renderOnboardSlide();
+      onboardDialog.showModal();
+    });
     document.getElementById('onboard-next-btn').addEventListener('click', () => {
       if (onboardIndex < onboardSlides.length) {
         onboardIndex += 1;
@@ -1130,6 +1138,10 @@
       document.getElementById('profile-display-name').textContent = name;
       document.getElementById('profile-display-phone').textContent = phone;
       document.getElementById('profile-display-email').textContent = email;
+      const welcomeEl = document.getElementById('home-welcome-name');
+      if (welcomeEl) {
+        welcomeEl.textContent = name === 'Abuja Explorer' ? '' : `Welcome, ${name.split(' ')[0]}`;
+      }
     };
 
     document.getElementById('profile-dark-mode-toggle').addEventListener('change', (e) => {
