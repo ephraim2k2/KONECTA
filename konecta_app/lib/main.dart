@@ -6,17 +6,17 @@ void main() {
   runApp(const KonectaApp());
 }
 
-/// Design tokens matching the clean white + deep petrol-teal pill design system.
+/// Design tokens matching the clean white + vibrant Abuja emerald green system.
 class KonectaColors {
-  static const primary = Color(0xFF0A485E); // Deep petrol teal (CTAs, active pills, selected borders)
-  static const primaryDark = Color(0xFF102837); // Dark navy (destination callouts, headers)
-  static const primarySoft = Color(0xFFE6F0F4); // Subtle teal tint
+  static const primary = Color(0xFF0F6E4C); // Vibrant Abuja emerald green
+  static const primaryDark = Color(0xFF083D2A); // Deep forest green
+  static const primarySoft = Color(0xFFE3F3EC); // Soft mint tint
   static const surface = Color(0xFFFFFFFF);
-  static const background = Color(0xFFF4F6F8); // Cool light neutral canvas
-  static const pillNeutral = Color(0xFFF1F4F6); // Unselected chip / soft control fill
-  static const border = Color(0xFFE3E8EC);
-  static const textPrimary = Color(0xFF111C22);
-  static const textMuted = Color(0xFF667782);
+  static const background = Color(0xFFF3F6F4); // Cool neutral canvas
+  static const pillNeutral = Color(0xFFEEF3F0); // Unselected chip / soft control fill
+  static const border = Color(0xFFDCE5E0);
+  static const textPrimary = Color(0xFF101D17);
+  static const textMuted = Color(0xFF5D7268);
   static const sos = Color(0xFFD92626);
   static const sosDeep = Color(0xFF991B1B);
   static const sosSoft = Color(0xFFFEF2F2);
@@ -321,19 +321,19 @@ class _KonectaAppState extends State<KonectaApp> {
         colorScheme: ColorScheme.fromSeed(
           brightness: Brightness.dark,
           seedColor: KonectaColors.primary,
-          primary: const Color(0xFF2896B8),
-          surface: const Color(0xFF132028),
+          primary: const Color(0xFF22B573),
+          surface: const Color(0xFF111F1A),
         ),
-        scaffoldBackgroundColor: const Color(0xFF0B1419),
+        scaffoldBackgroundColor: const Color(0xFF09130F),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF132028),
+          backgroundColor: Color(0xFF111F1A),
           foregroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0.5,
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF1B7694),
+            backgroundColor: const Color(0xFF189861),
             foregroundColor: Colors.white,
             shape: const StadiumBorder(),
             minimumSize: const Size.fromHeight(50),
