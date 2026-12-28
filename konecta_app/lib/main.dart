@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'driver_experience.dart';
+import 'konecta_backend.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await KonectaBackend.instance.init();
   runApp(const KonectaApp());
 }
 
@@ -1013,6 +1016,8 @@ class _KonectaShellState extends State<KonectaShell> {
   int _fareOffset = 0;
   bool _locatingDriver = false;
   bool _driverAccepted = false;
+  String? _activeRideId;
+  StreamSubscription<RideDoc?>? _rideSub;
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1033,10 +1038,17 @@ class _KonectaShellState extends State<KonectaShell> {
     _profileNameController = TextEditingController(text: widget.initialName);
     _profilePhoneController = TextEditingController(text: widget.initialPhone);
     _profileEmailController = TextEditingController(text: widget.initialEmail);
+    KonectaBackend.instance.ensureSignedIn(
+      name: widget.initialName,
+      phone: widget.initialPhone,
+      role: 'rider',
+      accountTier: _accountLabel,
+    );
   }
 
   @override
   void dispose() {
+    _rideSub?.cancel();
     _pickupController.dispose();
     _destController.dispose();
     _profileNameController.dispose();
@@ -1078,6 +1090,39 @@ class _KonectaShellState extends State<KonectaShell> {
           shape: const StadiumBorder(),
         ),
       );
+  }
+
+  Future<void> _createLiveRideRequest(int fareNgn) async {
+    final rideId = await KonectaBackend.instance.createRideRequest(
+      riderName: _profileNameController.text.trim().isEmpty
+          ? widget.initialName
+          : _profileNameController.text.trim(),
+      riderPhone: _profilePhoneController.text.trim().isEmpty
+          ? widget.initialPhone
+          : _profilePhoneController.text.trim(),
+      pickup: _pickupController.text.trim(),
+      destination: _destController.text.trim().isEmpty
+          ? 'Transcorp Hilton'
+          : _destController.text.trim(),
+      tierId: _selectedTierId,
+      fareNgn: fareNgn,
+      paymentMethod: _paymentMethod,
+    );
+    if (!mounted || rideId == null) return;
+    _activeRideId = rideId;
+    await _rideSub?.cancel();
+    _rideSub = KonectaBackend.instance.streamRide(rideId).listen((ride) {
+      if (!mounted || ride == null) return;
+      if (ride.status == 'accepted' && !_driverAccepted) {
+        setState(() => _driverAccepted = true);
+        _showToast('${ride.driverName ?? "Your driver"} accepted your ride');
+      } else if (ride.status == 'cancelled') {
+        setState(() {
+          _locatingDriver = false;
+          _driverAccepted = false;
+        });
+      }
+    });
   }
 
   void _openAccountSheet() {
@@ -1405,6 +1450,13 @@ class _KonectaShellState extends State<KonectaShell> {
             setSheetState(() {
               messages.add({'from': 'me', 'text': trimmed});
             });
+            if (_activeRideId != null) {
+              KonectaBackend.instance.sendRideMessage(
+                rideId: _activeRideId!,
+                senderRole: 'rider',
+                text: trimmed,
+              );
+            }
             msgController.clear();
           }
 
@@ -2448,6 +2500,7 @@ class _KonectaShellState extends State<KonectaShell> {
                     );
                   });
                   _showToast('Offer sent to nearby Abuja drivers');
+                  _createLiveRideRequest(offerFare);
                 },
                 child: const Text('Find Driver'),
               ),

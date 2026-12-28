@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "433126968833",
+    "project_id": "konecta-abuja-app",
+    "storage_bucket": "konecta-abuja-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:433126968833:android:2209ef810e1805295e7a00",
+        "android_client_info": {
+          "package_name": "com.konecta.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBz7y4xFztZa1dtwhE8zTVymKjmwlza0M0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

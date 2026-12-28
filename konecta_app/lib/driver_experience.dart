@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'konecta_backend.dart';
 
 class DriverPalette {
   static const primary = Color(0xFF0F6E4C);
@@ -576,6 +577,9 @@ class _DriverShellState extends State<DriverShell> {
   int _requestIndex = 0;
   DriverRideRequest? _incomingRequest = _driverSampleRequests[0];
   DriverRideRequest? _activeTrip;
+  String? _incomingRideDocId;
+  String? _activeRideDocId;
+  StreamSubscription<List<RideDoc>>? _requestsSub;
   int _tripStage = 0;
   int _todayEarnings = 14200;
   final List<DriverCompletedTrip> _history = [
@@ -613,10 +617,45 @@ class _DriverShellState extends State<DriverShell> {
     _phoneCtrl = TextEditingController(text: widget.profile.phone);
     _vehicleCtrl = TextEditingController(text: widget.profile.vehicle);
     _plateCtrl = TextEditingController(text: widget.profile.plate);
+    _syncDriverOnlineState();
+  }
+
+  Future<void> _syncDriverOnlineState() async {
+    await KonectaBackend.instance.upsertDriverProfile(
+      name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
+      vehicle: _vehicleCtrl.text.trim().isEmpty ? widget.profile.vehicle : _vehicleCtrl.text.trim(),
+      plate: _plateCtrl.text.trim().isEmpty ? widget.profile.plate : _plateCtrl.text.trim(),
+      tier: 'comfort',
+      online: _isOnline,
+    );
+    _requestsSub?.cancel();
+    if (_isOnline) {
+      _requestsSub = KonectaBackend.instance.streamIncomingRequests().listen((rides) {
+        if (!mounted || _activeTrip != null || rides.isEmpty) return;
+        final r = rides.first;
+        setState(() {
+          _incomingRideDocId = r.id;
+          _incomingRequest = DriverRideRequest(
+            id: r.id,
+            passengerName: r.riderName,
+            rating: '4.9',
+            tripsCount: 18,
+            pickup: r.pickup,
+            destination: r.destination,
+            distanceKm: 6.2,
+            etaMins: 4,
+            fareNgn: r.fareNgn,
+            paymentMethod: r.paymentMethod,
+          );
+        });
+      });
+    }
   }
 
   @override
   void dispose() {
+    _requestsSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _vehicleCtrl.dispose();
@@ -656,6 +695,13 @@ class _DriverShellState extends State<DriverShell> {
             final clean = text.trim();
             if (clean.isEmpty) return;
             setSheetState(() => msgs.add({'from': 'me', 'text': clean}));
+            if (_activeRideDocId != null) {
+              KonectaBackend.instance.sendRideMessage(
+                rideId: _activeRideDocId!,
+                senderRole: 'driver',
+                text: clean,
+              );
+            }
             msgCtrl.clear();
           }
 
@@ -1118,11 +1164,23 @@ class _DriverShellState extends State<DriverShell> {
               Expanded(
                 child: FilledButton(
                   onPressed: () {
+                    final docId = _incomingRideDocId;
                     setState(() {
                       _activeTrip = req;
+                      _activeRideDocId = docId;
                       _incomingRequest = null;
+                      _incomingRideDocId = null;
                       _tripStage = 0;
                     });
+                    if (docId != null) {
+                      KonectaBackend.instance.acceptRide(
+                        rideId: docId,
+                        driverName: _nameCtrl.text.trim(),
+                        driverPhone: _phoneCtrl.text.trim(),
+                        driverVehicle: _vehicleCtrl.text.trim(),
+                        driverPlate: _plateCtrl.text.trim(),
+                      );
+                    }
                     _toast('Accepted ${req.passengerName}');
                   },
                   child: const Text('Accept Ride'),
