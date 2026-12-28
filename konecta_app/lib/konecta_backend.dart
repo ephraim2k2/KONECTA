@@ -201,6 +201,7 @@ class KonectaBackend {
 
   bool _initialized = false;
   bool get isReady => _initialized;
+  String? lastError;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -209,8 +210,10 @@ class KonectaBackend {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       _initialized = true;
-    } catch (_) {
+      lastError = null;
+    } catch (e) {
       _initialized = false;
+      lastError = e.toString();
     }
   }
 
@@ -226,6 +229,8 @@ class KonectaBackend {
     String accountTier = 'Personal',
   }) async {
     if (!_initialized) return null;
+    final cleanName = name.trim().isEmpty ? 'KONECTA User' : name.trim();
+    final cleanPhone = phone.trim().length >= 5 ? phone.trim() : '+2348000000000';
     try {
       var user = _auth!.currentUser;
       if (user == null) {
@@ -233,29 +238,34 @@ class KonectaBackend {
         user = cred.user;
       }
       if (user != null) {
-        final userDoc = _db!.collection('users').doc(user.uid);
-        final snap = await userDoc.get();
-        if (!snap.exists) {
-          await userDoc.set({
-            'uid': user.uid,
-            'name': name,
-            'phone': phone,
-            'role': role,
-            'accountTier': accountTier,
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          await userDoc.update({
-            'name': name,
-            'phone': phone,
-            'accountTier': accountTier,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+        try {
+          final userDoc = _db!.collection('users').doc(user.uid);
+          final snap = await userDoc.get();
+          if (!snap.exists) {
+            await userDoc.set({
+              'uid': user.uid,
+              'name': cleanName,
+              'phone': cleanPhone,
+              'role': role,
+              'accountTier': accountTier,
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          } else {
+            await userDoc.update({
+              'name': cleanName,
+              'phone': cleanPhone,
+              'accountTier': accountTier,
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          }
+        } catch (e) {
+          lastError = e.toString();
         }
       }
       return user;
-    } catch (_) {
+    } catch (e) {
+      lastError = e.toString();
       return null;
     }
   }
@@ -406,7 +416,8 @@ class KonectaBackend {
         'updatedAt': FieldValue.serverTimestamp(),
       });
       return doc.id;
-    } catch (_) {
+    } catch (e) {
+      lastError = e.toString();
       return null;
     }
   }
@@ -464,7 +475,8 @@ class KonectaBackend {
         'updatedAt': FieldValue.serverTimestamp(),
       });
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastError = e.toString();
       return false;
     }
   }

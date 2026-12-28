@@ -1173,7 +1173,8 @@ class _KonectaShellState extends State<KonectaShell> {
     if (!mounted) return;
     if (rideId == null) {
       setState(() => _locatingDriver = false);
-      _showToast('Could not send ride request. Check internet connection.');
+      final err = KonectaBackend.instance.lastError;
+      _showToast(err == null ? 'Could not send ride request. Check internet.' : 'Ride error: $err');
       return;
     }
     _activeRideId = rideId;
