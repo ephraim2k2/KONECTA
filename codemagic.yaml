@@ -13,8 +13,8 @@ workflows:
     scripts:
       - name: Generate Android project files for Codemagic Flutter version
         script: |
-          rm -rf android
-          flutter create . --org com.konecta.app --platforms android
+          rm -rf android ios
+          flutter create . --org com.konecta.app --platforms android,ios
           if [ -f "google-services.json" ]; then
             cp google-services.json android/app/google-services.json
           fi
