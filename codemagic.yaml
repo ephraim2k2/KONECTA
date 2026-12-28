@@ -21,6 +21,9 @@ workflows:
           if ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
             sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"\/>\n    <queries><intent><action android:name="android.intent.action.VIEW"\/><data android:scheme="tel"\/><\/intent><\/queries>\n    <application/' android/app/src/main/AndroidManifest.xml
           fi
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+          fi
           cat << 'EOF' >> android/build.gradle.kts
 
           subprojects {
@@ -95,6 +98,9 @@ workflows:
         script: |
           rm -rf android
           flutter create . --org com.konecta.driver --platforms android
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+          fi
           cat << 'EOF' >> android/build.gradle.kts
 
           subprojects {
