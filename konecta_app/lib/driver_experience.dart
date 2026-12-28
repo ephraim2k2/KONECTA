@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:url_launcher/url_launcher.dart';
 import 'konecta_backend.dart';
 
 class DriverPalette {
@@ -579,6 +580,8 @@ class _DriverShellState extends State<DriverShell> {
   DriverRideRequest? _activeTrip;
   String? _incomingRideDocId;
   String? _activeRideDocId;
+  String _incomingPassengerPhone = '+2348035550192';
+  String _activePassengerPhone = '+2348035550192';
   StreamSubscription<List<RideDoc>>? _requestsSub;
   int _tripStage = 0;
   int _todayEarnings = 14200;
@@ -636,6 +639,7 @@ class _DriverShellState extends State<DriverShell> {
         final r = rides.first;
         setState(() {
           _incomingRideDocId = r.id;
+          _incomingPassengerPhone = r.riderPhone.isNotEmpty ? r.riderPhone : '+2348035550192';
           _incomingRequest = DriverRideRequest(
             id: r.id,
             passengerName: r.riderName,
@@ -753,28 +757,68 @@ class _DriverShellState extends State<DriverShell> {
                   const Divider(height: 20),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 200),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: msgs.length,
-                      itemBuilder: (_, i) {
-                        final isMe = msgs[i]['from'] == 'me';
-                        return Align(
-                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isMe ? DriverPalette.primary : _subtleBg,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Text(
-                              msgs[i]['text'] ?? '',
-                              style: TextStyle(color: isMe ? Colors.white : _textCol),
-                            ),
+                    child: _activeRideDocId != null
+                        ? StreamBuilder<List<RideChatMessage>>(
+                            stream: KonectaBackend.instance.streamRideMessages(_activeRideDocId!),
+                            builder: (context, snapshot) {
+                              final liveMsgs = snapshot.data ?? const <RideChatMessage>[];
+                              if (liveMsgs.isEmpty) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 20),
+                                  child: Text(
+                                    'Connected to passenger. Send an update!',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 13, color: DriverPalette.textMuted),
+                                  ),
+                                );
+                              }
+                              return ListView.builder(
+                                shrinkWrap: true,
+                                itemCount: liveMsgs.length,
+                                itemBuilder: (_, i) {
+                                  final m = liveMsgs[i];
+                                  final isMe = m.senderRole == 'driver';
+                                  return Align(
+                                    alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: isMe ? DriverPalette.primary : _subtleBg,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        m.text,
+                                        style: TextStyle(color: isMe ? Colors.white : _textCol),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          )
+                        : ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: msgs.length,
+                            itemBuilder: (_, i) {
+                              final isMe = msgs[i]['from'] == 'me';
+                              return Align(
+                                alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: isMe ? DriverPalette.primary : _subtleBg,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    msgs[i]['text'] ?? '',
+                                    style: TextStyle(color: isMe ? Colors.white : _textCol),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                   const SizedBox(height: 6),
                   SingleChildScrollView(
@@ -829,17 +873,80 @@ class _DriverShellState extends State<DriverShell> {
   }
 
   void _openPassengerCall(DriverRideRequest trip) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => _PassengerCallScreen(
-          passengerName: trip.passengerName,
-          pickupInfo: trip.pickup,
-          onOpenMessage: () {
-            Navigator.pop(context);
-            _openPassengerChat(trip);
-          },
-          onCallEnded: () => _toast('Call ended'),
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _cardBg,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Call ${trip.passengerName}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Pickup: ${trip.pickup}',
+                style: const TextStyle(fontSize: 12.5, color: DriverPalette.textMuted),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                tileColor: DriverPalette.primarySoft,
+                leading: const CircleAvatar(
+                  backgroundColor: DriverPalette.primary,
+                  child: Icon(Icons.headset_mic_rounded, color: Colors.white),
+                ),
+                title: const Text('In-App Call', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Voice screen inside KONECTA'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) => _PassengerCallScreen(
+                        passengerName: trip.passengerName,
+                        pickupInfo: trip.pickup,
+                        onOpenMessage: () {
+                          Navigator.pop(context);
+                          _openPassengerChat(trip);
+                        },
+                        onCallEnded: () => _toast('Call ended'),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: _borderCol),
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE8F5E9),
+                  child: Icon(Icons.phone_forwarded_rounded, color: DriverPalette.primary),
+                ),
+                title: const Text('Call Phone Number', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(_activePassengerPhone),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final cleaned = _activePassengerPhone.replaceAll(RegExp(r'\s+'), '');
+                  final uri = Uri(scheme: 'tel', path: cleaned);
+                  if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                    _toast('Unable to open phone dialer on this device');
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1168,6 +1275,7 @@ class _DriverShellState extends State<DriverShell> {
                     setState(() {
                       _activeTrip = req;
                       _activeRideDocId = docId;
+                      _activePassengerPhone = _incomingPassengerPhone;
                       _incomingRequest = null;
                       _incomingRideDocId = null;
                       _tripStage = 0;

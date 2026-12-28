@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:url_launcher/url_launcher.dart';
 import 'driver_experience.dart';
 import 'konecta_backend.dart';
 
@@ -1018,6 +1019,9 @@ class _KonectaShellState extends State<KonectaShell> {
   bool _driverAccepted = false;
   String? _activeRideId;
   StreamSubscription<RideDoc?>? _rideSub;
+  String _assignedDriverName = 'Musa Ibrahim';
+  String _assignedDriverPhone = '+2348034821190';
+  String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1114,8 +1118,21 @@ class _KonectaShellState extends State<KonectaShell> {
     _rideSub = KonectaBackend.instance.streamRide(rideId).listen((ride) {
       if (!mounted || ride == null) return;
       if (ride.status == 'accepted' && !_driverAccepted) {
-        setState(() => _driverAccepted = true);
-        _showToast('${ride.driverName ?? "Your driver"} accepted your ride');
+        setState(() {
+          _driverAccepted = true;
+          if ((ride.driverName ?? '').isNotEmpty) {
+            _assignedDriverName = ride.driverName!;
+          }
+          if ((ride.driverPhone ?? '').isNotEmpty) {
+            _assignedDriverPhone = ride.driverPhone!;
+          }
+          final veh = ride.driverVehicle ?? '';
+          final plate = ride.driverPlate ?? '';
+          if (veh.isNotEmpty || plate.isNotEmpty) {
+            _assignedDriverVehicle = [veh, plate].where((s) => s.isNotEmpty).join(' · ');
+          }
+        });
+        _showToast('$_assignedDriverName accepted your ride');
       } else if (ride.status == 'cancelled') {
         setState(() {
           _locatingDriver = false;
@@ -1508,31 +1525,74 @@ class _KonectaShellState extends State<KonectaShell> {
                   const Divider(height: 20),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 220),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: messages.length,
-                      itemBuilder: (_, i) {
-                        final isMe = messages[i]['from'] == 'me';
-                        return Align(
-                          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isMe ? KonectaColors.primary : _subtleBg,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Text(
-                              messages[i]['text'] ?? '',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                color: isMe ? Colors.white : _textCol,
-                              ),
-                            ),
+                    child: _activeRideId != null
+                        ? StreamBuilder<List<RideChatMessage>>(
+                            stream: KonectaBackend.instance.streamRideMessages(_activeRideId!),
+                            builder: (context, snapshot) {
+                              final liveMsgs = snapshot.data ?? const <RideChatMessage>[];
+                              if (liveMsgs.isEmpty) {
+                                return const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 20),
+                                  child: Text(
+                                    'Connected to your driver. Say hello!',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 13, color: KonectaColors.textMuted),
+                                  ),
+                                );
+                              }
+                              return ListView.builder(
+                                shrinkWrap: true,
+                                itemCount: liveMsgs.length,
+                                itemBuilder: (_, i) {
+                                  final m = liveMsgs[i];
+                                  final isMe = m.senderRole == 'rider';
+                                  return Align(
+                                    alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: isMe ? KonectaColors.primary : _subtleBg,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        m.text,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          color: isMe ? Colors.white : _textCol,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          )
+                        : ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: messages.length,
+                            itemBuilder: (_, i) {
+                              final isMe = messages[i]['from'] == 'me';
+                              return Align(
+                                alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: isMe ? KonectaColors.primary : _subtleBg,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    messages[i]['text'] ?? '',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      color: isMe ? Colors.white : _textCol,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                   const SizedBox(height: 6),
                   SingleChildScrollView(
@@ -1589,17 +1649,80 @@ class _KonectaShellState extends State<KonectaShell> {
   }
 
   void _openDriverCallSheet() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => _DriverCallScreen(
-          driverName: 'Musa Ibrahim',
-          vehicleInfo: 'White Toyota Camry · ABJ-482-KW',
-          onOpenMessage: () {
-            Navigator.pop(context);
-            _openDriverChatSheet();
-          },
-          onCallEnded: () => _showToast('Call ended'),
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _cardBg,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Call $_assignedDriverName',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _assignedDriverVehicle,
+                style: const TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                tileColor: KonectaColors.primarySoft,
+                leading: const CircleAvatar(
+                  backgroundColor: KonectaColors.primary,
+                  child: Icon(Icons.headset_mic_rounded, color: Colors.white),
+                ),
+                title: const Text('In-App Call', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Voice screen inside KONECTA'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) => _DriverCallScreen(
+                        driverName: _assignedDriverName,
+                        vehicleInfo: _assignedDriverVehicle,
+                        onOpenMessage: () {
+                          Navigator.pop(context);
+                          _openDriverChatSheet();
+                        },
+                        onCallEnded: () => _showToast('Call ended'),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: _borderCol),
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE8F5E9),
+                  child: Icon(Icons.phone_forwarded_rounded, color: KonectaColors.primary),
+                ),
+                title: const Text('Call Phone Number', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(_assignedDriverPhone),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final cleaned = _assignedDriverPhone.replaceAll(RegExp(r'\s+'), '');
+                  final uri = Uri(scheme: 'tel', path: cleaned);
+                  if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                    _showToast('Unable to open phone dialer on this device');
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
