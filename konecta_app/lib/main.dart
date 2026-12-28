@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'driver_experience.dart';
 
 void main() {
   runApp(const KonectaApp());
@@ -23,6 +24,8 @@ class KonectaColors {
 }
 
 enum AccountMode { individual, family, corporate }
+
+enum AppRole { passenger, driver }
 
 class RideTier {
   const RideTier({
@@ -370,24 +373,94 @@ class _KonectaRoot extends StatefulWidget {
 
 class _KonectaRootState extends State<_KonectaRoot> {
   bool _onboarded = false;
+  AppRole _role = AppRole.passenger;
   String _userName = 'Abuja Explorer';
   String _userPhone = '+234 803 000 0000';
   String _userEmail = '';
   AccountMode _initialMode = AccountMode.individual;
+  DriverProfileData? _driverProfile;
+
+  void _openDriverVerificationFlow() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (ctx) {
+          final formKey = GlobalKey<DriverVerificationFormState>();
+          return Scaffold(
+            backgroundColor: KonectaColors.background,
+            appBar: AppBar(
+              title: const Text(
+                'Become a KONECTA Driver',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              ),
+            ),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: DriverVerificationForm(
+                          key: formKey,
+                          initialName: _userName == 'Abuja Explorer' ? '' : _userName,
+                          initialPhone: _userPhone == '+234 803 000 0000' ? '' : _userPhone,
+                          onVerified: (data) {
+                            setState(() {
+                              _driverProfile = data;
+                              _role = AppRole.driver;
+                            });
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => formKey.currentState?.submit(),
+                      child: const Text('Submit & Switch to Driver Mode'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!_onboarded) {
       return _OnboardingScreen(
-        onFinish: (name, phone, email, mode) => setState(() {
+        onFinishPassenger: (name, phone, email, mode) => setState(() {
           if (name.trim().isNotEmpty) _userName = name.trim();
           if (phone.trim().isNotEmpty) _userPhone = phone.trim();
           if (email.trim().isNotEmpty) _userEmail = email.trim();
           _initialMode = mode;
+          _role = AppRole.passenger;
+          _onboarded = true;
+        }),
+        onFinishDriver: (driverData) => setState(() {
+          _driverProfile = driverData;
+          _userName = driverData.name;
+          _userPhone = driverData.phone;
+          _role = AppRole.driver;
           _onboarded = true;
         }),
       );
     }
+
+    if (_role == AppRole.driver && _driverProfile != null) {
+      return DriverShell(
+        profile: _driverProfile!,
+        isDark: widget.isDark,
+        onToggleDark: widget.onToggleDark,
+        onSwitchToPassenger: () => setState(() => _role = AppRole.passenger),
+      );
+    }
+
     return KonectaShell(
       initialName: _userName,
       initialPhone: _userPhone,
@@ -395,6 +468,13 @@ class _KonectaRootState extends State<_KonectaRoot> {
       initialMode: _initialMode,
       isDark: widget.isDark,
       onToggleDark: widget.onToggleDark,
+      onSwitchToDriver: () {
+        if (_driverProfile != null && _driverProfile!.verified) {
+          setState(() => _role = AppRole.driver);
+        } else {
+          _openDriverVerificationFlow();
+        }
+      },
     );
   }
 }
@@ -416,9 +496,14 @@ class _OnboardingSlide {
 }
 
 class _OnboardingScreen extends StatefulWidget {
-  const _OnboardingScreen({required this.onFinish});
+  const _OnboardingScreen({
+    required this.onFinishPassenger,
+    required this.onFinishDriver,
+  });
 
-  final void Function(String fullName, String phone, String email, AccountMode mode) onFinish;
+  final void Function(String fullName, String phone, String email, AccountMode mode)
+      onFinishPassenger;
+  final ValueChanged<DriverProfileData> onFinishDriver;
 
   @override
   State<_OnboardingScreen> createState() => _OnboardingScreenState();
@@ -426,10 +511,12 @@ class _OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<_OnboardingScreen> {
   final _controller = PageController();
+  final _driverFormKey = GlobalKey<DriverVerificationFormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   AccountMode _selectedMode = AccountMode.individual;
+  AppRole _selectedRole = AppRole.passenger;
   String? _formError;
   int _page = 0;
 
@@ -460,7 +547,8 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
     ),
   ];
 
-  int get _totalPages => _slides.length + 1;
+  // 3 intro slides + 1 Role Selection + 1 Sign Up / Driver Verification
+  int get _totalPages => _slides.length + 2;
 
   @override
   void dispose() {
@@ -477,6 +565,8 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
+    } else if (_selectedRole == AppRole.driver) {
+      _driverFormKey.currentState?.submit();
     } else {
       final name = _nameController.text.trim();
       final phone = _phoneController.text.trim();
@@ -484,13 +574,78 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
         setState(() => _formError = 'Please enter your name and phone number to sign up.');
         return;
       }
-      widget.onFinish(name, phone, _emailController.text.trim(), _selectedMode);
+      widget.onFinishPassenger(name, phone, _emailController.text.trim(), _selectedMode);
     }
+  }
+
+  Widget _roleCard({
+    required AppRole role,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _selectedRole == role;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => setState(() => _selectedRole = role),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: selected ? KonectaColors.primarySoft : KonectaColors.background,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? KonectaColors.primary : KonectaColors.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: selected ? KonectaColors.primary : KonectaColors.surface,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                icon,
+                color: selected ? Colors.white : KonectaColors.primary,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: KonectaColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_circle_rounded, color: KonectaColors.primary),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isLast = _page == _totalPages - 1;
+    final showSkip = _page < _slides.length;
     return Scaffold(
       backgroundColor: KonectaColors.surface,
       body: SafeArea(
@@ -516,16 +671,21 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                       ),
                     ],
                   ),
-                  TextButton(
-                    onPressed: () => widget.onFinish('', '', '', _selectedMode),
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: KonectaColors.textMuted,
+                  if (showSkip)
+                    TextButton(
+                      onPressed: () => _controller.animateToPage(
+                        _slides.length,
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: const Text(
+                        'Skip',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: KonectaColors.textMuted,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               Expanded(
@@ -535,6 +695,61 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                   onPageChanged: (index) => setState(() => _page = index),
                   itemBuilder: (_, index) {
                     if (index == _slides.length) {
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'CHOOSE YOUR MODE',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: KonectaColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'How will you use KONECTA?',
+                            style: TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w900,
+                              color: KonectaColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'You can switch between Passenger and Driver modes anytime.',
+                            style: TextStyle(fontSize: 13.5, color: KonectaColors.textMuted),
+                          ),
+                          const SizedBox(height: 24),
+                          _roleCard(
+                            role: AppRole.passenger,
+                            icon: Icons.person_pin_circle_rounded,
+                            title: 'Book Rides, SOS & Stay',
+                            subtitle: 'Request rides in Abuja, activate Emergency SOS & book hotels',
+                          ),
+                          const SizedBox(height: 14),
+                          _roleCard(
+                            role: AppRole.driver,
+                            icon: Icons.directions_car_filled_rounded,
+                            title: 'Become a Driver Partner',
+                            subtitle: 'Verify your vehicle & documents to accept rides and earn',
+                          ),
+                        ],
+                      );
+                    }
+
+                    if (index == _slides.length + 1) {
+                      if (_selectedRole == AppRole.driver) {
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: DriverVerificationForm(
+                            key: _driverFormKey,
+                            onVerified: widget.onFinishDriver,
+                          ),
+                        );
+                      }
                       return SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Column(
@@ -734,7 +949,13 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               const SizedBox(height: 22),
               FilledButton(
                 onPressed: _next,
-                child: Text(isLast ? 'Create Account & Continue' : 'Continue'),
+                child: Text(
+                  isLast
+                      ? (_selectedRole == AppRole.driver
+                          ? 'Submit & Start Driving'
+                          : 'Create Account & Continue')
+                      : 'Continue',
+                ),
               ),
             ],
           ),
@@ -753,6 +974,7 @@ class KonectaShell extends StatefulWidget {
     this.initialMode = AccountMode.individual,
     this.isDark = false,
     this.onToggleDark,
+    this.onSwitchToDriver,
   });
 
   final String initialName;
@@ -761,6 +983,7 @@ class KonectaShell extends StatefulWidget {
   final AccountMode initialMode;
   final bool isDark;
   final ValueChanged<bool>? onToggleDark;
+  final VoidCallback? onSwitchToDriver;
 
   @override
   State<KonectaShell> createState() => _KonectaShellState();
@@ -2539,6 +2762,14 @@ class _KonectaShellState extends State<KonectaShell> {
                 },
                 child: const Text('Save Profile'),
               ),
+              if (widget.onSwitchToDriver != null) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: widget.onSwitchToDriver,
+                  icon: const Icon(Icons.directions_car_filled_rounded),
+                  label: const Text('Switch to Driver Mode'),
+                ),
+              ],
             ],
           ),
         ),
