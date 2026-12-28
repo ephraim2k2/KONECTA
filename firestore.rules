@@ -44,6 +44,7 @@ rules_version = '2';
 //   - destination: string (required, immutable, 1..200 chars)
 //   - tierId: string (required, immutable, 1..40 chars)
 //   - fareNgn: int (required, immutable, > 0, <= 10000000)
+//   - recommendedFareNgn: int (optional, immutable, > 0, <= 10000000)
 //   - paymentMethod: string (required, 1..40 chars)
 //   - riderName: string (required, immutable, 1..100 chars)
 //   - riderPhone: string (required, immutable, 5..30 chars)
@@ -58,7 +59,7 @@ rules_version = '2';
 //   - pickupLng: number (optional, -180..180)
 //   - destLat: number (optional, -90..90)
 //   - destLng: number (optional, -180..180)
-//   - distanceKm: number (optional, >= 0, <= 5000)
+//   - distanceKm: number (optional, immutable, > 0, <= 5000)
 //   - etaMinutes: int (optional, >= 0, <= 1440)
 //   - notes: string (optional, <= 300 chars)
 //   - createdAt: timestamp (optional, immutable if set)
@@ -92,6 +93,10 @@ rules_version = '2';
 //   - candidate: string (required, 1..2000 chars)
 //   - sdpMid: string | null (optional, 0..100 chars)
 //   - sdpMLineIndex: int | null (optional, 0..100)
+//
+// Collection: pricing
+// Document ID: {cityId}
+// Read-only for authenticated clients; managed via Firebase Console / Admin SDK.
 //
 // ===============================================================
 
@@ -200,7 +205,7 @@ service cloud.firestore {
     function isValidRide(data) {
       return hasOnlyAllowedFields([
           'riderId', 'driverId', 'status', 'pickup', 'destination',
-          'tierId', 'fareNgn', 'paymentMethod', 'riderName', 'riderPhone',
+          'tierId', 'fareNgn', 'recommendedFareNgn', 'paymentMethod', 'riderName', 'riderPhone',
           'driverName', 'driverPhone', 'driverVehicle', 'driverPlate',
           'driverRating', 'riderRating', 'rating',
           'pickupLat', 'pickupLng', 'destLat', 'destLng',
@@ -218,6 +223,7 @@ service cloud.firestore {
         validString(data.destination, 1, 200) &&
         validString(data.tierId, 1, 40) &&
         data.fareNgn is int && data.fareNgn > 0 && data.fareNgn <= 10000000 &&
+        (!('recommendedFareNgn' in data) || (data.recommendedFareNgn is int && data.recommendedFareNgn > 0 && data.recommendedFareNgn <= 10000000)) &&
         validString(data.paymentMethod, 1, 40) &&
         validString(data.riderName, 1, 100) &&
         validString(data.riderPhone, 5, 30) &&
@@ -232,7 +238,7 @@ service cloud.firestore {
         (!('pickupLng' in data) || isValidLng(data.pickupLng)) &&
         (!('destLat' in data) || isValidLat(data.destLat)) &&
         (!('destLng' in data) || isValidLng(data.destLng)) &&
-        (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5000)) &&
+        (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm > 0 && data.distanceKm <= 5000)) &&
         (!('etaMinutes' in data) || (data.etaMinutes is int && data.etaMinutes >= 0 && data.etaMinutes <= 1440)) &&
         (!('notes' in data) || validString(data.notes, 0, 300)) &&
         (!('createdAt' in data) || data.createdAt is timestamp) &&
@@ -254,7 +260,7 @@ service cloud.firestore {
                                         'paymentMethod', 'rating', 'riderRating', 'driverRating', 'updatedAt'
                                       ]);
       return resource.data.riderId == request.auth.uid &&
-             areImmutableFieldsUnchanged(['riderId', 'driverId', 'createdAt']) &&
+             areImmutableFieldsUnchanged(['riderId', 'driverId', 'recommendedFareNgn', 'distanceKm', 'createdAt']) &&
              (isCancelling || isUpdatingRatingOrPayment);
     }
 
@@ -264,7 +270,7 @@ service cloud.firestore {
              request.resource.data.driverId == request.auth.uid &&
              request.resource.data.status == 'accepted' &&
              areImmutableFieldsUnchanged([
-               'riderId', 'fareNgn', 'pickup', 'destination',
+               'riderId', 'fareNgn', 'recommendedFareNgn', 'distanceKm', 'pickup', 'destination',
                'tierId', 'paymentMethod', 'riderName', 'riderPhone', 'createdAt'
              ]);
     }
@@ -279,7 +285,7 @@ service cloud.firestore {
       return resource.data.driverId == request.auth.uid &&
              validTransition &&
              areImmutableFieldsUnchanged([
-               'riderId', 'driverId', 'fareNgn', 'pickup', 'destination',
+               'riderId', 'driverId', 'fareNgn', 'recommendedFareNgn', 'distanceKm', 'pickup', 'destination',
                'tierId', 'paymentMethod', 'riderName', 'riderPhone', 'createdAt'
              ]);
     }
@@ -419,6 +425,12 @@ service cloud.firestore {
           allow update, delete: if false;
         }
       }
+    }
+
+    // 6. Pricing collection: read-only for authenticated users (managed via Console / Admin SDK)
+    match /pricing/{cityId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
     }
 
     // Default deny everything else

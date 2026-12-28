@@ -3,6 +3,73 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 
+class AbujaTierRate {
+  const AbujaTierRate({
+    required this.baseFare,
+    required this.perKm,
+  });
+
+  final int baseFare;
+  final int perKm;
+
+  factory AbujaTierRate.fromMap(Map<String, dynamic>? map, AbujaTierRate fallback) {
+    if (map == null) return fallback;
+    return AbujaTierRate(
+      baseFare: (map['baseFare'] as num?)?.toInt() ?? fallback.baseFare,
+      perKm: (map['perKm'] as num?)?.toInt() ?? fallback.perKm,
+    );
+  }
+}
+
+class AbujaPricingConfig {
+  const AbujaPricingConfig({
+    this.minFare = 1000,
+    this.surgeMultiplier = 1.0,
+    this.tiers = const {
+      'economy': AbujaTierRate(baseFare: 1400, perKm: 300),
+      'comfort': AbujaTierRate(baseFare: 2200, perKm: 450),
+      'suv': AbujaTierRate(baseFare: 4200, perKm: 800),
+      'bike': AbujaTierRate(baseFare: 700, perKm: 180),
+    },
+  });
+
+  final int minFare;
+  final double surgeMultiplier;
+  final Map<String, AbujaTierRate> tiers;
+
+  int calculateFare(String tierId, double distanceKm) {
+    const defaults = AbujaPricingConfig();
+    final rate = tiers[tierId] ??
+        defaults.tiers[tierId] ??
+        const AbujaTierRate(baseFare: 1400, perKm: 300);
+    final raw = (rate.baseFare + (rate.perKm * distanceKm)) * surgeMultiplier;
+    final rounded = ((raw / 100).round()) * 100;
+    return rounded < minFare ? minFare : rounded;
+  }
+
+  factory AbujaPricingConfig.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    const defaults = AbujaPricingConfig();
+    final d = doc.data();
+    if (d == null) return defaults;
+    final rawTiers = d['tiers'] as Map<String, dynamic>? ?? const {};
+    final parsed = <String, AbujaTierRate>{};
+    for (final entry in defaults.tiers.entries) {
+      parsed[entry.key] = AbujaTierRate.fromMap(
+        rawTiers[entry.key] as Map<String, dynamic>?,
+        entry.value,
+      );
+    }
+    return AbujaPricingConfig(
+      minFare: (d['minFare'] as num?)?.toInt() ?? defaults.minFare,
+      surgeMultiplier:
+          (d['surgeMultiplier'] as num?)?.toDouble() ?? defaults.surgeMultiplier,
+      tiers: parsed,
+    );
+  }
+}
+
 class RideDoc {
   const RideDoc({
     required this.id,
@@ -243,6 +310,13 @@ class KonectaBackend {
     }, SetOptions(merge: true));
   }
 
+  Stream<AbujaPricingConfig> streamPricingConfig() {
+    if (!_initialized) return const Stream<AbujaPricingConfig>.empty();
+    return _db!.collection('pricing').doc('abuja').snapshots().map(
+          AbujaPricingConfig.fromFirestore,
+        );
+  }
+
   Future<String?> createRideRequest({
     required String riderName,
     required String riderPhone,
@@ -250,6 +324,8 @@ class KonectaBackend {
     required String destination,
     required String tierId,
     required int fareNgn,
+    required int recommendedFareNgn,
+    required double distanceKm,
     required String paymentMethod,
   }) async {
     if (!_initialized) return null;
@@ -273,6 +349,8 @@ class KonectaBackend {
         'destination': destination,
         'tierId': tierId,
         'fareNgn': fareNgn,
+        'recommendedFareNgn': recommendedFareNgn,
+        'distanceKm': double.parse(distanceKm.toStringAsFixed(1)),
         'paymentMethod': paymentMethod,
         'status': 'requested',
         'createdAt': FieldValue.serverTimestamp(),

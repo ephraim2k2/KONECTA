@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'driver_experience.dart';
@@ -1027,6 +1028,8 @@ class _KonectaShellState extends State<KonectaShell> {
   String _assignedDriverPhone = '+2348034821190';
   String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
   LatLng? _userLatLng;
+  AbujaPricingConfig _pricingConfig = const AbujaPricingConfig();
+  StreamSubscription<AbujaPricingConfig>? _pricingSub;
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1054,6 +1057,9 @@ class _KonectaShellState extends State<KonectaShell> {
       accountTier: _accountLabel,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _ensureLocationOn());
+    _pricingSub = KonectaBackend.instance.streamPricingConfig().listen((cfg) {
+      if (mounted) setState(() => _pricingConfig = cfg);
+    });
   }
 
   Future<void> _ensureLocationOn() async {
@@ -1067,6 +1073,7 @@ class _KonectaShellState extends State<KonectaShell> {
   void dispose() {
     _rideSub?.cancel();
     _incomingCallSub?.cancel();
+    _pricingSub?.cancel();
     _pickupController.dispose();
     _destController.dispose();
     _profileNameController.dispose();
@@ -1086,10 +1093,36 @@ class _KonectaShellState extends State<KonectaShell> {
     }
   }
 
+  LatLng _resolveDestinationPoint() {
+    final lower = _destController.text.toLowerCase();
+    for (final node in _abujaNodes) {
+      if (lower.contains(node.name.toLowerCase().split(' ').first)) {
+        return node.point;
+      }
+    }
+    if (lower.contains('hilton')) return const LatLng(9.0846, 7.4945);
+    if (lower.contains('central')) return const LatLng(9.0579, 7.4951);
+    if (lower.contains('airport') || lower.contains('abv')) {
+      return const LatLng(9.0068, 7.2632);
+    }
+    return const LatLng(9.0882, 7.4934);
+  }
+
+  double _estimateDistanceKm() {
+    final pickup = _userLatLng ?? const LatLng(9.0765, 7.4892);
+    final dest = _resolveDestinationPoint();
+    final meters = Geolocator.distanceBetween(
+      pickup.latitude,
+      pickup.longitude,
+      dest.latitude,
+      dest.longitude,
+    );
+    final roadKm = (meters / 1000.0) * 1.3;
+    return roadKm.clamp(1.5, 45.0);
+  }
+
   int _recommendedFare() {
-    final tier = _rideTiers.firstWhere((t) => t.id == _selectedTierId);
-    final raw = tier.baseFare + (tier.perKm * 5);
-    return ((raw / 100).round()) * 100;
+    return _pricingConfig.calculateFare(_selectedTierId, _estimateDistanceKm());
   }
 
   int _currentOfferFare() {
@@ -1124,6 +1157,8 @@ class _KonectaShellState extends State<KonectaShell> {
           : _destController.text.trim(),
       tierId: _selectedTierId,
       fareNgn: fareNgn,
+      recommendedFareNgn: _recommendedFare(),
+      distanceKm: _estimateDistanceKm(),
       paymentMethod: _paymentMethod,
     );
     if (!mounted || rideId == null) return;
@@ -2514,7 +2549,7 @@ class _KonectaShellState extends State<KonectaShell> {
               // Clean Ride Option List (Selected has crisp petrol-teal border!)
               ..._rideTiers.map((tier) {
                 final selected = _selectedTierId == tier.id;
-                final fare = ((tier.baseFare + (tier.perKm * 5)) / 100).round() * 100;
+                final fare = _pricingConfig.calculateFare(tier.id, _estimateDistanceKm());
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: InkWell(
