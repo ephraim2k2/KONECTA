@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 import 'driver_experience.dart';
 
 void main() {
@@ -1688,44 +1690,79 @@ class _KonectaShellState extends State<KonectaShell> {
         .first;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 98),
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // Emerald Hero Banner
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [KonectaColors.primaryDark, KonectaColors.primary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x220A485E),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Hello, $firstName',
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Abuja FCT',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
                   ),
-                  const Text(
-                    'Abuja FCT',
-                    style: TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$_accountLabel Shield',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: KonectaColors.primarySoft,
-                  borderRadius: BorderRadius.circular(8),
+              const SizedBox(height: 12),
+              Text(
+                'Welcome, $firstName',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFD6F3E5),
                 ),
-                child: Text(
-                  _accountLabel,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: KonectaColors.primary,
-                  ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Your city. Your safety.\nYour convenience.',
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 14),
 
         // Direct Destination Card
         Container(
@@ -3030,16 +3067,16 @@ class _SosBottomSheetState extends State<_SosBottomSheet> {
 
 class _MapVehicle {
   const _MapVehicle({
-    required this.baseX,
-    required this.baseY,
+    required this.lat,
+    required this.lng,
     required this.angle,
     required this.isSuv,
     required this.driftAmp,
     required this.phase,
   });
 
-  final double baseX;
-  final double baseY;
+  final double lat;
+  final double lng;
   final double angle;
   final bool isSuv;
   final double driftAmp;
@@ -3047,20 +3084,19 @@ class _MapVehicle {
 }
 
 class _AbujaDistrictNode {
-  const _AbujaDistrictNode(this.name, this.rx, this.ry);
+  const _AbujaDistrictNode(this.name, this.point);
   final String name;
-  final double rx;
-  final double ry;
+  final LatLng point;
 }
 
 const _abujaNodes = [
-  _AbujaDistrictNode('Wuse II', 0.36, 0.56),
-  _AbujaDistrictNode('Maitama', 0.68, 0.22),
-  _AbujaDistrictNode('CBD', 0.56, 0.54),
-  _AbujaDistrictNode('Asokoro', 0.80, 0.68),
-  _AbujaDistrictNode('Jabi', 0.20, 0.42),
-  _AbujaDistrictNode('Garki', 0.58, 0.78),
-  _AbujaDistrictNode('Abuja Airport (ABV)', 0.14, 0.84),
+  _AbujaDistrictNode('Wuse II', LatLng(9.0765, 7.4892)),
+  _AbujaDistrictNode('Maitama', LatLng(9.0882, 7.4934)),
+  _AbujaDistrictNode('CBD', LatLng(9.0579, 7.4951)),
+  _AbujaDistrictNode('Asokoro', LatLng(9.0430, 7.5240)),
+  _AbujaDistrictNode('Jabi', LatLng(9.0643, 7.4244)),
+  _AbujaDistrictNode('Garki', LatLng(9.0355, 7.4934)),
+  _AbujaDistrictNode('Abuja Airport (ABV)', LatLng(9.0068, 7.2632)),
 ];
 
 class _AbujaMapView extends StatefulWidget {
@@ -3086,16 +3122,18 @@ class _AbujaMapView extends StatefulWidget {
 
 class _AbujaMapViewState extends State<_AbujaMapView>
     with SingleTickerProviderStateMixin {
+  static const _pickupPoint = LatLng(9.0765, 7.4892); // Wuse II, Abuja
   static const _vehicles = [
-    _MapVehicle(baseX: 0.24, baseY: 0.42, angle: 0.45, isSuv: false, driftAmp: 0.035, phase: 0.0),
-    _MapVehicle(baseX: 0.62, baseY: 0.36, angle: -0.6, isSuv: true, driftAmp: 0.04, phase: 1.4),
-    _MapVehicle(baseX: 0.72, baseY: 0.66, angle: 2.3, isSuv: false, driftAmp: 0.03, phase: 2.6),
-    _MapVehicle(baseX: 0.18, baseY: 0.72, angle: -1.1, isSuv: false, driftAmp: 0.032, phase: 3.8),
-    _MapVehicle(baseX: 0.48, baseY: 0.22, angle: 0.9, isSuv: true, driftAmp: 0.025, phase: 5.0),
+    _MapVehicle(lat: 9.0792, lng: 7.4835, angle: 0.45, isSuv: false, driftAmp: 0.0022, phase: 0.0),
+    _MapVehicle(lat: 9.0845, lng: 7.4945, angle: -0.6, isSuv: true, driftAmp: 0.0024, phase: 1.4),
+    _MapVehicle(lat: 9.0665, lng: 7.4980, angle: 2.3, isSuv: false, driftAmp: 0.0018, phase: 2.6),
+    _MapVehicle(lat: 9.0705, lng: 7.4750, angle: -1.1, isSuv: false, driftAmp: 0.0020, phase: 3.8),
+    _MapVehicle(lat: 9.0815, lng: 7.4905, angle: 0.9, isSuv: true, driftAmp: 0.0016, phase: 5.0),
   ];
 
   late final AnimationController _controller;
-  final _transformController = TransformationController();
+  final MapController _mapController = MapController();
+  double _currentZoom = 13.0;
 
   @override
   void initState() {
@@ -3109,31 +3147,43 @@ class _AbujaMapViewState extends State<_AbujaMapView>
   @override
   void dispose() {
     _controller.dispose();
-    _transformController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
-  Offset _destFraction() {
+  LatLng _destPoint() {
     final lower = widget.destinationLabel.toLowerCase();
     for (final node in _abujaNodes) {
       if (lower.contains(node.name.toLowerCase().split(' ').first)) {
-        return Offset(node.rx, node.ry);
+        return node.point;
       }
     }
-    return const Offset(0.68, 0.22); // Default Maitama
+    return const LatLng(9.0882, 7.4934); // Default Maitama
+  }
+
+  void _zoomBy(double delta) {
+    final nextZoom = (_currentZoom + delta).clamp(10.5, 17.5);
+    _currentZoom = nextZoom;
+    _mapController.move(_mapController.camera.center, nextZoom);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final destPoint = _destPoint();
     final statusText = widget.driverAccepted
         ? 'Driver approaching · 4 mins'
         : widget.locating
             ? 'Locating driver nearby…'
             : '${_vehicles.length} cars nearby · Tap district';
 
+    final tileLayer = TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.konecta.app',
+    );
+
     return Container(
-      height: 290,
+      height: 300,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
@@ -3142,384 +3192,329 @@ class _AbujaMapViewState extends State<_AbujaMapView>
           BoxShadow(color: Color(0x12102837), blurRadius: 18, offset: Offset(0, 6)),
         ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final w = constraints.maxWidth;
-          final h = constraints.maxHeight;
-          final destFrac = _destFraction();
-
-          return Stack(
+      child: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: const LatLng(9.0765, 7.4892),
+              initialZoom: _currentZoom,
+              minZoom: 10.0,
+              maxZoom: 18.0,
+              onPositionChanged: (camera, _) {
+                _currentZoom = camera.zoom;
+              },
+            ),
             children: [
-              // Interactive pan/zoom map canvas (60fps GPU repaint, zero widget rebuilds)
-              InteractiveViewer(
-                transformationController: _transformController,
-                minScale: 1.0,
-                maxScale: 2.4,
-                child: GestureDetector(
-                  onTapUp: (details) {
-                    final tapX = details.localPosition.dx / w;
-                    final tapY = details.localPosition.dy / h;
-                    _AbujaDistrictNode? nearest;
-                    var bestDist = 0.16;
-                    for (final node in _abujaNodes) {
-                      final dx = node.rx - tapX;
-                      final dy = node.ry - tapY;
-                      final d = math.sqrt(dx * dx + dy * dy);
-                      if (d < bestDist) {
-                        bestDist = d;
-                        nearest = node;
-                      }
-                    }
-                    if (nearest != null) {
-                      widget.onSelectDestination(nearest.name);
-                    }
-                  },
-                  child: SizedBox(
-                    width: w,
-                    height: h,
-                    child: CustomPaint(
-                      painter: _AbujaMapPainter(
-                        repaint: _controller,
-                        isDark: isDark,
-                        showRadar: widget.locating || !widget.driverAccepted,
-                        destFraction: destFrac,
-                        vehicles: _vehicles,
+              if (isDark)
+                ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    -0.82, 0, 0, 0, 225,
+                    0, -0.82, 0, 0, 232,
+                    0, 0, -0.82, 0, 230,
+                    0, 0, 0, 1, 0,
+                  ]),
+                  child: tileLayer,
+                )
+              else
+                tileLayer,
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: [
+                      _pickupPoint,
+                      LatLng(
+                        (_pickupPoint.latitude + destPoint.latitude) / 2 + 0.004,
+                        (_pickupPoint.longitude + destPoint.longitude) / 2,
                       ),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Destination pin & dark navy callout chip (top right)
-              Positioned(
-                top: 16,
-                right: 14,
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 185),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: KonectaColors.primaryDark,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x30000000), blurRadius: 10, offset: Offset(0, 4)),
+                      destPoint,
                     ],
+                    strokeWidth: 4.5,
+                    color: KonectaColors.primary,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Destination',
-                        style: TextStyle(fontSize: 9.5, color: Colors.white70),
-                      ),
-                      Text(
-                        widget.destinationLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                ],
+              ),
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  final t = _controller.value * math.pi * 2;
+                  return MarkerLayer(
+                    markers: [
+                      // Tappable Abuja district markers
+                      for (final node in _abujaNodes)
+                        Marker(
+                          point: node.point,
+                          width: 96,
+                          height: 30,
+                          child: GestureDetector(
+                            onTap: () {
+                              widget.onSelectDestination(node.name);
+                              _mapController.move(node.point, 13.5);
+                            },
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? const Color(0xE0132028)
+                                      : const Color(0xEAFFFFFF),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: isDark ? const Color(0xFF2B4A3E) : KonectaColors.border,
+                                  ),
+                                ),
+                                child: Text(
+                                  node.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? Colors.white : KonectaColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // Pickup marker
+                      Marker(
+                        point: _pickupPoint,
+                        width: 28,
+                        height: 28,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: KonectaColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x400F6E4C), blurRadius: 10),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
 
-              // Live status pill (top left)
-              Positioned(
-                top: 16,
-                left: 14,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xEB132028)
-                        : const Color(0xF2FFFFFF),
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: widget.locating ? Colors.orange : const Color(0xFF16A34A),
+                      // Destination marker
+                      Marker(
+                        point: destPoint,
+                        width: 34,
+                        height: 34,
+                        child: const Icon(
+                          Icons.location_on_rounded,
+                          color: KonectaColors.primaryDark,
+                          size: 32,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        statusText,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : KonectaColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
 
-              // Pick up point callout
-              Positioned(
-                left: 14,
-                bottom: 14,
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 205),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF132028) : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x20000000), blurRadius: 10, offset: Offset(0, 4)),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Pick up point',
-                        style: TextStyle(fontSize: 9.5, color: KonectaColors.textMuted),
-                      ),
-                      Text(
-                        widget.pickupLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : KonectaColors.textPrimary,
+                      // Animated nearby vehicles
+                      for (final v in _vehicles)
+                        Marker(
+                          point: LatLng(
+                            v.lat + math.sin(t + v.phase) * v.driftAmp,
+                            v.lng + math.cos(t + v.phase) * v.driftAmp,
+                          ),
+                          width: 28,
+                          height: 28,
+                          child: Transform.rotate(
+                            angle: v.angle + math.sin(t + v.phase) * 0.15,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: v.isSuv ? KonectaColors.primaryDark : Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: KonectaColors.primary, width: 1.5),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x28000000), blurRadius: 4),
+                                ],
+                              ),
+                              child: Icon(
+                                Icons.directions_car_rounded,
+                                size: 15,
+                                color: v.isSuv ? Colors.white : KonectaColors.primaryDark,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
                     ],
-                  ),
-                ),
-              ),
-
-              // Circular center-on-me button (resets pan/zoom smoothly)
-              Positioned(
-                right: 14,
-                bottom: 14,
-                child: InkWell(
-                  onTap: () {
-                    _transformController.value = Matrix4.identity();
-                    widget.onCenterTap();
-                  },
-                  customBorder: const CircleBorder(),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF132028) : Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x22000000), blurRadius: 10, offset: Offset(0, 3)),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.my_location_rounded,
-                      color: isDark ? const Color(0xFF7DD3FC) : KonectaColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _AbujaMapPainter extends CustomPainter {
-  _AbujaMapPainter({
-    required this.repaint,
-    required this.isDark,
-    required this.showRadar,
-    required this.destFraction,
-    required this.vehicles,
-  }) : super(repaint: repaint);
-
-  final Animation<double> repaint;
-  final bool isDark;
-  final bool showRadar;
-  final Offset destFraction;
-  final List<_MapVehicle> vehicles;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final t = repaint.value * math.pi * 2;
-
-    // Base map land
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = isDark ? const Color(0xFF121E25) : const Color(0xFFECEFE9),
-    );
-
-    // Park blocks
-    final parkPaint = Paint()
-      ..color = isDark ? const Color(0xFF172D27) : const Color(0xFFD5E6D4);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.04, h * 0.16, w * 0.24, h * 0.22),
-        const Radius.circular(18),
-      ),
-      parkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.72, h * 0.34, w * 0.24, h * 0.24),
-        const Radius.circular(18),
-      ),
-      parkPaint,
-    );
-
-    // Secondary street grid
-    final streetPaint = Paint()
-      ..color = isDark ? const Color(0xFF20333E) : Colors.white
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    canvas.drawLine(Offset(0, h * 0.3), Offset(w, h * 0.42), streetPaint);
-    canvas.drawLine(Offset(0, h * 0.72), Offset(w, h * 0.58), streetPaint);
-    canvas.drawLine(Offset(w * 0.26, 0), Offset(w * 0.16, h), streetPaint);
-    canvas.drawLine(Offset(w * 0.62, 0), Offset(w * 0.76, h), streetPaint);
-
-    // Main Abuja arterial highway
-    final highwayPaint = Paint()
-      ..color = isDark ? const Color(0xFF2A4250) : const Color(0xFFFBFBFB)
-      ..strokeWidth = 11
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(w * 0.08, h * 0.92), Offset(w * 0.88, h * 0.1), highwayPaint);
-
-    // District labels & tap targets
-    for (final node in _abujaNodes) {
-      final pos = Offset(w * node.rx, h * node.ry);
-      canvas.drawCircle(
-        pos,
-        3.5,
-        Paint()..color = isDark ? const Color(0xFF4D7285) : const Color(0xFF8FA199),
-      );
-      final tp = TextPainter(
-        text: TextSpan(
-          text: node.name.toUpperCase(),
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            color: isDark ? const Color(0xFF8AA4B3) : const Color(0xFF6B7E77),
-            letterSpacing: 0.6,
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(pos.dx + 6, pos.dy - 6));
-    }
 
-    // Soft radar pulse ring around pickup
-    final pickupCenter = Offset(w * 0.36, h * 0.56);
-    if (showRadar) {
-      final pulse = 0.85 + 0.18 * math.sin(t * 2);
-      canvas.drawCircle(
-        pickupCenter,
-        54 * pulse,
-        Paint()..color = const Color(0x1A0A485E),
-      );
-      canvas.drawCircle(
-        pickupCenter,
-        54 * pulse,
-        Paint()
-          ..color = const Color(0x402896B8)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
+          // Destination pin & dark callout chip (top right)
+          Positioned(
+            top: 14,
+            right: 14,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 175),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: KonectaColors.primaryDark,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x30000000), blurRadius: 10, offset: Offset(0, 4)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Destination',
+                    style: TextStyle(fontSize: 9.5, color: Colors.white70),
+                  ),
+                  Text(
+                    widget.destinationLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-    // Live route polyline (pickup -> selected destination)
-    final destCenter = Offset(w * destFraction.dx, h * destFraction.dy);
-    final midPoint = Offset(
-      (pickupCenter.dx + destCenter.dx) / 2,
-      math.min(pickupCenter.dy, destCenter.dy) - 24,
+          // Live status pill (top left)
+          Positioned(
+            top: 14,
+            left: 14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xEB132028)
+                    : const Color(0xF2FFFFFF),
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, 2)),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.locating ? Colors.orange : const Color(0xFF16A34A),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    statusText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : KonectaColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Pick up point callout
+          Positioned(
+            left: 14,
+            bottom: 14,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 195),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF132028) : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x20000000), blurRadius: 10, offset: Offset(0, 4)),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Pick up point',
+                    style: TextStyle(fontSize: 9.5, color: KonectaColors.textMuted),
+                  ),
+                  Text(
+                    widget.pickupLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : KonectaColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Zoom + / - and Recenter controls (bottom right)
+          Positioned(
+            right: 14,
+            bottom: 14,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _mapCircleButton(
+                  isDark: isDark,
+                  icon: Icons.add_rounded,
+                  onTap: () => _zoomBy(1.0),
+                ),
+                const SizedBox(height: 6),
+                _mapCircleButton(
+                  isDark: isDark,
+                  icon: Icons.remove_rounded,
+                  onTap: () => _zoomBy(-1.0),
+                ),
+                const SizedBox(height: 6),
+                _mapCircleButton(
+                  isDark: isDark,
+                  icon: Icons.my_location_rounded,
+                  onTap: () {
+                    _currentZoom = 13.0;
+                    _mapController.move(_pickupPoint, 13.0);
+                    widget.onCenterTap();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
-    final routePath = Path()
-      ..moveTo(pickupCenter.dx, pickupCenter.dy)
-      ..quadraticBezierTo(midPoint.dx, midPoint.dy, destCenter.dx, destCenter.dy);
-
-    canvas.drawPath(
-      routePath,
-      Paint()
-        ..color = isDark ? const Color(0xFF38BDF8) : KonectaColors.primary
-        ..strokeWidth = 4.2
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-
-    // Pickup & Destination pins
-    canvas.drawCircle(pickupCenter, 10, Paint()..color = Colors.white);
-    canvas.drawCircle(pickupCenter, 7, Paint()..color = KonectaColors.primary);
-    canvas.drawCircle(destCenter, 7, Paint()..color = KonectaColors.primaryDark);
-    canvas.drawCircle(destCenter, 3.5, Paint()..color = Colors.white);
-
-    // Draw moving top-down cars directly on canvas (60fps, zero widget rebuilds)
-    for (final v in vehicles) {
-      final dx = math.cos(t + v.phase) * v.driftAmp;
-      final dy = math.sin(t + v.phase) * (v.driftAmp * 0.7);
-      final cx = (v.baseX + dx) * w;
-      final cy = (v.baseY + dy) * h;
-      final carW = v.isSuv ? 18.0 : 15.0;
-      final carH = v.isSuv ? 32.0 : 28.0;
-
-      canvas.save();
-      canvas.translate(cx, cy);
-      canvas.rotate(v.angle + math.sin(t + v.phase) * 0.12);
-
-      // Car shadow
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: const Offset(1.5, 2.5), width: carW, height: carH),
-          const Radius.circular(5),
-        ),
-        Paint()..color = const Color(0x33000000),
-      );
-      // Car body
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: carW, height: carH),
-          const Radius.circular(5),
-        ),
-        Paint()..color = v.isSuv ? KonectaColors.primaryDark : Colors.white,
-      );
-      // Windshield
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(0, -carH * 0.14), width: carW * 0.68, height: carH * 0.22),
-          const Radius.circular(2),
-        ),
-        Paint()..color = const Color(0xFF284658),
-      );
-      // Headlights
-      canvas.drawCircle(Offset(-carW * 0.28, -carH * 0.42), 1.5, Paint()..color = const Color(0xFFFEF08A));
-      canvas.drawCircle(Offset(carW * 0.28, -carH * 0.42), 1.5, Paint()..color = const Color(0xFFFEF08A));
-
-      canvas.restore();
-    }
   }
 
-  @override
-  bool shouldRepaint(covariant _AbujaMapPainter oldDelegate) {
-    return oldDelegate.isDark != isDark ||
-        oldDelegate.showRadar != showRadar ||
-        oldDelegate.destFraction != destFraction;
+  Widget _mapCircleButton({
+    required bool isDark,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF132028) : Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: const [
+            BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Icon(
+          icon,
+          color: isDark ? const Color(0xFF6EE7B7) : KonectaColors.primary,
+          size: 18,
+        ),
+      ),
+    );
   }
 }
 

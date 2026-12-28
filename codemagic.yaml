@@ -15,6 +15,9 @@ workflows:
         script: |
           rm -rf android
           flutter create . --org com.konecta.app --platforms android
+          if ! grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          fi
           cat << 'EOF' >> android/build.gradle.kts
 
           subprojects {

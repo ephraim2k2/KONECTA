@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 class DriverPalette {
   static const primary = Color(0xFF0F6E4C);
@@ -1519,24 +1521,62 @@ class _DriverAbujaMap extends StatefulWidget {
 }
 
 class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProviderStateMixin {
+  static const _abujaCoords = <String, LatLng>{
+    'wuse': LatLng(9.0765, 7.4892),
+    'maitama': LatLng(9.0882, 7.4934),
+    'cbd': LatLng(9.0579, 7.4951),
+    'central': LatLng(9.0579, 7.4951),
+    'asokoro': LatLng(9.0430, 7.5240),
+    'jabi': LatLng(9.0643, 7.4244),
+    'garki': LatLng(9.0355, 7.4934),
+    'airport': LatLng(9.0068, 7.2632),
+    'abv': LatLng(9.0068, 7.2632),
+    'hilton': LatLng(9.0846, 7.4945),
+    'gwarinpa': LatLng(9.1080, 7.4050),
+  };
+
   late final AnimationController _controller;
+  final MapController _mapController = MapController();
+  double _currentZoom = 13.0;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 4))..repeat();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _mapController.dispose();
     super.dispose();
+  }
+
+  LatLng _resolvePoint(String label, LatLng fallback) {
+    final lower = label.toLowerCase();
+    for (final entry in _abujaCoords.entries) {
+      if (lower.contains(entry.key)) return entry.value;
+    }
+    return fallback;
+  }
+
+  void _zoomBy(double delta) {
+    final nextZoom = (_currentZoom + delta).clamp(10.5, 17.5);
+    _currentZoom = nextZoom;
+    _mapController.move(_mapController.camera.center, nextZoom);
   }
 
   @override
   Widget build(BuildContext context) {
+    final pickupPoint = _resolvePoint(widget.pickupLabel, const LatLng(9.0765, 7.4892));
+    final destPoint = _resolvePoint(widget.destLabel, const LatLng(9.0882, 7.4934));
+    final tileLayer = TileLayer(
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      userAgentPackageName: 'com.konecta.app',
+    );
+
     return Container(
-      height: 230,
+      height: 250,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -1546,19 +1586,105 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
       ),
       child: Stack(
         children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              minScale: 1.0,
-              maxScale: 2.2,
-              child: CustomPaint(
-                painter: _DriverMapPainter(
-                  repaint: _controller,
-                  isDark: widget.isDark,
-                  isOnline: widget.isOnline,
-                  hasRoute: widget.hasRoute,
-                ),
-              ),
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: pickupPoint,
+              initialZoom: _currentZoom,
+              minZoom: 10.0,
+              maxZoom: 18.0,
+              onPositionChanged: (camera, _) {
+                _currentZoom = camera.zoom;
+              },
             ),
+            children: [
+              if (widget.isDark)
+                ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    -0.82, 0, 0, 0, 225,
+                    0, -0.82, 0, 0, 232,
+                    0, 0, -0.82, 0, 230,
+                    0, 0, 0, 1, 0,
+                  ]),
+                  child: tileLayer,
+                )
+              else
+                tileLayer,
+              if (widget.hasRoute)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: [
+                        pickupPoint,
+                        LatLng(
+                          (pickupPoint.latitude + destPoint.latitude) / 2 + 0.003,
+                          (pickupPoint.longitude + destPoint.longitude) / 2,
+                        ),
+                        destPoint,
+                      ],
+                      strokeWidth: 4.5,
+                      color: DriverPalette.primary,
+                    ),
+                  ],
+                ),
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) {
+                  final pulse = 0.85 + 0.25 * math.sin(_controller.value * math.pi * 2);
+                  return MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: pickupPoint,
+                        width: 64,
+                        height: 64,
+                        child: Center(
+                          child: Container(
+                            width: widget.isOnline ? 44 * pulse : 34,
+                            height: widget.isOnline ? 44 * pulse : 34,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: widget.isOnline
+                                  ? const Color(0x280F6E4C)
+                                  : Colors.transparent,
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: DriverPalette.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2.5),
+                                  boxShadow: const [
+                                    BoxShadow(color: Color(0x33000000), blurRadius: 6),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.directions_car_rounded,
+                                  color: Colors.white,
+                                  size: 17,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.hasRoute)
+                        Marker(
+                          point: destPoint,
+                          width: 34,
+                          height: 34,
+                          child: const Icon(
+                            Icons.location_on_rounded,
+                            color: DriverPalette.primaryDark,
+                            size: 32,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
           Positioned(
             top: 12,
@@ -1577,6 +1703,23 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
                   color: widget.isDark ? Colors.white : DriverPalette.textPrimary,
                 ),
               ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _driverMapBtn(Icons.add_rounded, () => _zoomBy(1.0)),
+                const SizedBox(width: 6),
+                _driverMapBtn(Icons.remove_rounded, () => _zoomBy(-1.0)),
+                const SizedBox(width: 6),
+                _driverMapBtn(Icons.my_location_rounded, () {
+                  _currentZoom = 13.0;
+                  _mapController.move(pickupPoint, 13.0);
+                }),
+              ],
             ),
           ),
           Positioned(
@@ -1621,90 +1764,29 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
       ),
     );
   }
-}
 
-class _DriverMapPainter extends CustomPainter {
-  _DriverMapPainter({
-    required this.repaint,
-    required this.isDark,
-    required this.isOnline,
-    required this.hasRoute,
-  }) : super(repaint: repaint);
-
-  final Animation<double> repaint;
-  final bool isDark;
-  final bool isOnline;
-  final bool hasRoute;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final t = repaint.value * math.pi * 2;
-
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = isDark ? const Color(0xFF111D18) : const Color(0xFFECEFE9),
-    );
-
-    final road = Paint()
-      ..color = isDark ? const Color(0xFF21362E) : Colors.white
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(0, h * 0.32), Offset(w, h * 0.45), road);
-    canvas.drawLine(Offset(w * 0.25, 0), Offset(w * 0.20, h), road);
-    canvas.drawLine(Offset(w * 0.12, h * 0.88), Offset(w * 0.88, h * 0.12), road);
-
-    final driverPos = Offset(w * 0.34, h * 0.56);
-    final destPos = Offset(w * 0.72, h * 0.24);
-
-    if (isOnline) {
-      final pulse = 0.85 + 0.18 * math.sin(t * 2);
-      canvas.drawCircle(driverPos, 46 * pulse, Paint()..color = const Color(0x1A0F6E4C));
-    }
-
-    if (hasRoute) {
-      final route = Path()
-        ..moveTo(driverPos.dx, driverPos.dy)
-        ..quadraticBezierTo(w * 0.5, h * 0.28, destPos.dx, destPos.dy);
-      canvas.drawPath(
-        route,
-        Paint()
-          ..color = isDark ? const Color(0xFF22B573) : DriverPalette.primary
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round
-          ..style = PaintingStyle.stroke,
-      );
-      canvas.drawCircle(destPos, 7, Paint()..color = DriverPalette.primaryDark);
-      canvas.drawCircle(destPos, 3.5, Paint()..color = Colors.white);
-    }
-
-    canvas.save();
-    canvas.translate(driverPos.dx, driverPos.dy);
-    canvas.rotate(0.55);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: 18, height: 32),
-        const Radius.circular(5),
+  Widget _driverMapBtn(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: widget.isDark ? const Color(0xEB111F1A) : const Color(0xF2FFFFFF),
+          shape: BoxShape.circle,
+          boxShadow: const [
+            BoxShadow(color: Color(0x22000000), blurRadius: 6),
+          ],
+        ),
+        child: Icon(
+          icon,
+          size: 16,
+          color: widget.isDark ? Colors.white : DriverPalette.primary,
+        ),
       ),
-      Paint()..color = DriverPalette.primary,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: const Offset(0, -5), width: 12, height: 7),
-        const Radius.circular(2),
-      ),
-      Paint()..color = Colors.white,
-    );
-    canvas.restore();
   }
-
-  @override
-  bool shouldRepaint(covariant _DriverMapPainter oldDelegate) =>
-      oldDelegate.isDark != isDark ||
-      oldDelegate.isOnline != isOnline ||
-      oldDelegate.hasRoute != hasRoute;
 }
 
 class _PassengerCallScreen extends StatefulWidget {
