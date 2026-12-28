@@ -375,32 +375,22 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'DRIVER VERIFICATION',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-            color: DriverPalette.primary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Complete your driver profile',
+          'Driver setup',
           style: TextStyle(
             fontSize: 24,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             color: DriverPalette.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
         const Text(
-          'Required before you can go online and accept rides in Abuja.',
-          style: TextStyle(fontSize: 13, color: DriverPalette.textMuted),
+          'Complete your details and documents to go online.',
+          style: TextStyle(fontSize: 13.5, color: DriverPalette.textMuted),
         ),
         const SizedBox(height: 16),
         _sectionCard(
-          title: '1. Personal & Vehicle Details',
-          subtitle: 'Enter your legal name and active Abuja vehicle',
+          title: 'Personal & vehicle details',
+          subtitle: 'Legal name and active Abuja vehicle',
           children: [
             TextField(
               controller: _nameCtrl,
@@ -427,8 +417,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
           ],
         ),
         _sectionCard(
-          title: '2. Face Scan & Driver Selfie',
-          subtitle: 'Used for identity check & automatically set as your profile photo',
+          title: 'Driver selfie',
+          subtitle: 'Used for identity check and your profile photo',
           children: [
             Center(
               child: Stack(
@@ -471,9 +461,9 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
             const SizedBox(height: 12),
             Text(
               _scanningFace
-                  ? 'Scanning face for liveness…'
+                  ? 'Checking photo…'
                   : _faceVerified
-                      ? 'Face verified ✓ · Set as profile photo'
+                      ? 'Verified · Profile photo updated'
                       : 'Center your face in good lighting',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -491,8 +481,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
           ],
         ),
         _sectionCard(
-          title: '3. Vehicle Photo',
-          subtitle: 'Take a clear front/side photo showing your plate number',
+          title: 'Vehicle photo',
+          subtitle: 'Clear front or side photo showing your plate',
           children: [
             if (_vehicleBytes != null) ...[
               ClipRRect(
@@ -514,8 +504,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
           ],
         ),
         _sectionCard(
-          title: '4. Required Driver Documents',
-          subtitle: 'Upload clear photos of all 3 official documents',
+          title: 'Required documents',
+          subtitle: 'Upload clear photos of all 3 documents',
           children: [
             _docTile(
               title: "Valid Driver's License (FRSC)",

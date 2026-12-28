@@ -303,19 +303,21 @@ class _KonectaAppState extends State<KonectaApp> {
           style: FilledButton.styleFrom(
             backgroundColor: KonectaColors.primary,
             foregroundColor: Colors.white,
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size.fromHeight(50),
             textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: KonectaColors.textPrimary,
-            side: const BorderSide(color: KonectaColors.border, width: 1.2),
-            shape: const StadiumBorder(),
-            minimumSize: const Size(0, 46),
-            textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
+          style: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: KonectaColors.textPrimary,
+              side: const BorderSide(color: KonectaColors.border, width: 1.2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              minimumSize: const Size(0, 46),
+              textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+          ).style,
         ),
       ),
       darkTheme: ThemeData(
@@ -338,7 +340,7 @@ class _KonectaAppState extends State<KonectaApp> {
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF189861),
             foregroundColor: Colors.white,
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size.fromHeight(50),
             textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
@@ -347,7 +349,7 @@ class _KonectaAppState extends State<KonectaApp> {
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
             side: const BorderSide(color: Color(0xFF263B47), width: 1.2),
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             minimumSize: const Size(0, 46),
             textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
@@ -1681,82 +1683,53 @@ class _KonectaShellState extends State<KonectaShell> {
 
   // -------------------- HOME SCREEN --------------------
   Widget _buildHomeScreen() {
+    final firstName = (_profileNameController.text.trim().isEmpty
+            ? widget.initialName
+            : _profileNameController.text.trim())
+        .split(' ')
+        .first;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 98),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 98),
       children: [
-        // Clean Dark Petrol Hero Card
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              colors: [KonectaColors.primaryDark, KonectaColors.primary],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x220A485E),
-                blurRadius: 20,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: const Text(
-                      'Abuja FCT',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
+                  Text(
+                    'Hello, $firstName',
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$_accountLabel Shield',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
+                  const Text(
+                    'Abuja FCT',
+                    style: TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Welcome, ${(_profileNameController.text.trim().isEmpty ? widget.initialName : _profileNameController.text.trim()).split(' ').first}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFFD6ECF3),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: KonectaColors.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Your city. Your safety.\nYour convenience.',
-                style: TextStyle(
-                  fontSize: 22,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                child: Text(
+                  _accountLabel,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: KonectaColors.primary,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
 
-        // Rounded Quick Destination Sheet Card
+        // Direct Destination Card
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1822,13 +1795,13 @@ class _KonectaShellState extends State<KonectaShell> {
         ),
         const SizedBox(height: 14),
 
-        // Prominent SOS Card (distinct crimson for safety)
+        // Clean, understated Safety & SOS Card
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _sosBg,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _sosBorder, width: 1.4),
+            color: _cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _borderCol),
           ),
           child: Row(
             children: [
@@ -1931,25 +1904,9 @@ class _KonectaShellState extends State<KonectaShell> {
         ),
         const SizedBox(height: 8),
         if (_activity.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _borderCol),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline_rounded, color: KonectaColors.primary),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Illustrative app concept, not a working booking or emergency service.',
-                    style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
-                  ),
-                ),
-              ],
-            ),
+          const Text(
+            'No trips or reservations yet.',
+            style: TextStyle(fontSize: 13, color: KonectaColors.textMuted),
           )
         else
           ..._activity.take(3).map(
