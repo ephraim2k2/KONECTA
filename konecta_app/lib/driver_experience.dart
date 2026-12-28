@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'konecta_backend.dart';
+import 'konecta_location.dart';
 import 'konecta_webrtc_call.dart';
 
 class DriverPalette {
@@ -586,6 +587,7 @@ class _DriverShellState extends State<DriverShell> {
   StreamSubscription<List<RideDoc>>? _requestsSub;
   StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
   String? _shownIncomingCallId;
+  LatLng? _driverLatLng;
   int _tripStage = 0;
   int _todayEarnings = 14200;
   final List<DriverCompletedTrip> _history = [
@@ -624,6 +626,23 @@ class _DriverShellState extends State<DriverShell> {
     _vehicleCtrl = TextEditingController(text: widget.profile.vehicle);
     _plateCtrl = TextEditingController(text: widget.profile.plate);
     _syncDriverOnlineState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureDriverLocation());
+  }
+
+  Future<void> _ensureDriverLocation() async {
+    final pos = await requireLocationAccess(context);
+    if (!mounted || pos == null) return;
+    setState(() => _driverLatLng = pos);
+    await KonectaBackend.instance.upsertDriverProfile(
+      name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
+      vehicle: _vehicleCtrl.text.trim().isEmpty ? widget.profile.vehicle : _vehicleCtrl.text.trim(),
+      plate: _plateCtrl.text.trim().isEmpty ? widget.profile.plate : _plateCtrl.text.trim(),
+      tier: 'comfort',
+      online: _isOnline,
+      lat: pos.latitude,
+      lng: pos.longitude,
+    );
   }
 
   Future<void> _syncDriverOnlineState() async {
@@ -1156,6 +1175,7 @@ class _DriverShellState extends State<DriverShell> {
           pickupLabel: active?.pickup ?? incoming?.pickup ?? 'Wuse II, Abuja',
           destLabel: active?.destination ?? incoming?.destination ?? 'Ready for trips',
           hasRoute: active != null || (incoming != null && _isOnline),
+          driverPoint: _driverLatLng,
         ),
         const SizedBox(height: 14),
         if (!_isOnline)
@@ -1731,6 +1751,7 @@ class _DriverAbujaMap extends StatefulWidget {
     required this.pickupLabel,
     required this.destLabel,
     required this.hasRoute,
+    this.driverPoint,
   });
 
   final bool isDark;
@@ -1738,6 +1759,7 @@ class _DriverAbujaMap extends StatefulWidget {
   final String pickupLabel;
   final String destLabel;
   final bool hasRoute;
+  final LatLng? driverPoint;
 
   @override
   State<_DriverAbujaMap> createState() => _DriverAbujaMapState();
@@ -1791,7 +1813,8 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
 
   @override
   Widget build(BuildContext context) {
-    final pickupPoint = _resolvePoint(widget.pickupLabel, const LatLng(9.0765, 7.4892));
+    final pickupPoint = widget.driverPoint ??
+        _resolvePoint(widget.pickupLabel, const LatLng(9.0765, 7.4892));
     final destPoint = _resolvePoint(widget.destLabel, const LatLng(9.0882, 7.4934));
     final tileLayer = TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

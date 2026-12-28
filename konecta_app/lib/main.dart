@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'driver_experience.dart';
 import 'konecta_backend.dart';
+import 'konecta_location.dart';
 import 'konecta_webrtc_call.dart';
 
 Future<void> main() async {
@@ -1025,6 +1026,7 @@ class _KonectaShellState extends State<KonectaShell> {
   String _assignedDriverName = 'Musa Ibrahim';
   String _assignedDriverPhone = '+2348034821190';
   String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
+  LatLng? _userLatLng;
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1051,6 +1053,14 @@ class _KonectaShellState extends State<KonectaShell> {
       role: 'rider',
       accountTier: _accountLabel,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureLocationOn());
+  }
+
+  Future<void> _ensureLocationOn() async {
+    final pos = await requireLocationAccess(context);
+    if (mounted && pos != null) {
+      setState(() => _userLatLng = pos);
+    }
   }
 
   @override
@@ -2439,11 +2449,15 @@ class _KonectaShellState extends State<KonectaShell> {
               : _destController.text,
           locating: _locatingDriver,
           driverAccepted: _driverAccepted,
+          userPoint: _userLatLng,
           onSelectDestination: (district) {
             setState(() => _destController.text = district);
             _showToast('Destination set to $district');
           },
-          onCenterTap: () => _showToast('Centered on Wuse II, Abuja'),
+          onCenterTap: () {
+            _ensureLocationOn();
+            _showToast('Centered on your live GPS location');
+          },
         ),
         const SizedBox(height: 16),
 
@@ -3338,6 +3352,7 @@ class _AbujaMapView extends StatefulWidget {
     required this.destinationLabel,
     required this.locating,
     required this.driverAccepted,
+    this.userPoint,
     required this.onSelectDestination,
     required this.onCenterTap,
   });
@@ -3346,6 +3361,7 @@ class _AbujaMapView extends StatefulWidget {
   final String destinationLabel;
   final bool locating;
   final bool driverAccepted;
+  final LatLng? userPoint;
   final ValueChanged<String> onSelectDestination;
   final VoidCallback onCenterTap;
 
@@ -3355,7 +3371,8 @@ class _AbujaMapView extends StatefulWidget {
 
 class _AbujaMapViewState extends State<_AbujaMapView>
     with SingleTickerProviderStateMixin {
-  static const _pickupPoint = LatLng(9.0765, 7.4892); // Wuse II, Abuja
+  static const _defaultPickup = LatLng(9.0765, 7.4892); // Wuse II, Abuja
+  LatLng get _pickupPoint => widget.userPoint ?? _defaultPickup;
   static const _vehicles = [
     _MapVehicle(lat: 9.0792, lng: 7.4835, angle: 0.45, isSuv: false, driftAmp: 0.0022, phase: 0.0),
     _MapVehicle(lat: 9.0845, lng: 7.4945, angle: -0.6, isSuv: true, driftAmp: 0.0024, phase: 1.4),
