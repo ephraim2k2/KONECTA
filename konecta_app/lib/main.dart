@@ -2127,6 +2127,27 @@ class _KonectaShellState extends State<KonectaShell> {
         ),
         const SizedBox(height: 14),
 
+        // Live Abuja Map right on the Home screen
+        _AbujaMapView(
+          pickupLabel: _pickupController.text,
+          destinationLabel: _destController.text.isEmpty
+              ? 'Abuja Destination'
+              : _destController.text,
+          locating: _locatingDriver,
+          driverAccepted: _driverAccepted,
+          userPoint: _userLatLng,
+          onlineDrivers: _onlineDrivers,
+          onSelectDestination: (district) {
+            setState(() => _destController.text = district);
+            _showToast('Destination set to $district');
+          },
+          onCenterTap: () {
+            _ensureLocationOn();
+            _showToast('Centered on your live GPS location');
+          },
+        ),
+        const SizedBox(height: 14),
+
         // Clean, understated Safety & SOS Card
         Container(
           padding: const EdgeInsets.all(14),
