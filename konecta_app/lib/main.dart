@@ -1127,7 +1127,7 @@ class _KonectaShellState extends State<KonectaShell> {
       dest.longitude,
     );
     final roadKm = (meters / 1000.0) * 1.3;
-    return roadKm.clamp(1.5, 45.0);
+    return roadKm.clamp(1.5, 350.0);
   }
 
   int _recommendedFare() {
@@ -2114,6 +2114,18 @@ class _KonectaShellState extends State<KonectaShell> {
                     const SizedBox(width: 6),
                     _pillChip('CBD', false, () {
                       setState(() => _destController.text = 'Central Business District');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('Kaduna', false, () {
+                      setState(() => _destController.text = 'Kaduna City');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('Keffi (Nasarawa)', false, () {
+                      setState(() => _destController.text = 'Keffi, Nasarawa');
+                    }),
+                    const SizedBox(width: 6),
+                    _pillChip('Lafia (Nasarawa)', false, () {
+                      setState(() => _destController.text = 'Lafia, Nasarawa');
                     }),
                   ],
                 ),
@@ -3438,13 +3450,26 @@ class _AbujaDistrictNode {
 }
 
 const _abujaNodes = [
+  // Abuja (FCT)
   _AbujaDistrictNode('Wuse II', LatLng(9.0765, 7.4892)),
   _AbujaDistrictNode('Maitama', LatLng(9.0882, 7.4934)),
   _AbujaDistrictNode('CBD', LatLng(9.0579, 7.4951)),
   _AbujaDistrictNode('Asokoro', LatLng(9.0430, 7.5240)),
   _AbujaDistrictNode('Jabi', LatLng(9.0643, 7.4244)),
   _AbujaDistrictNode('Garki', LatLng(9.0355, 7.4934)),
+  _AbujaDistrictNode('Gwarinpa', LatLng(9.1080, 7.4050)),
   _AbujaDistrictNode('Abuja Airport (ABV)', LatLng(9.0068, 7.2632)),
+  // Kaduna State
+  _AbujaDistrictNode('Kaduna City', LatLng(10.5105, 7.4165)),
+  _AbujaDistrictNode('Barnawa, Kaduna', LatLng(10.4765, 7.4295)),
+  _AbujaDistrictNode('Zaria, Kaduna', LatLng(11.0855, 7.7199)),
+  _AbujaDistrictNode('Kafanchan, Kaduna', LatLng(9.5813, 8.2926)),
+  // Nasarawa State
+  _AbujaDistrictNode('Mararaba, Nasarawa', LatLng(9.0303, 7.6042)),
+  _AbujaDistrictNode('Karu, Nasarawa', LatLng(9.0167, 7.6167)),
+  _AbujaDistrictNode('Keffi, Nasarawa', LatLng(8.8465, 7.8735)),
+  _AbujaDistrictNode('Akwanga, Nasarawa', LatLng(8.9069, 8.4066)),
+  _AbujaDistrictNode('Lafia, Nasarawa', LatLng(8.4939, 8.5153)),
 ];
 
 class _AbujaMapView extends StatefulWidget {
@@ -3496,7 +3521,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
   }
 
   void _zoomBy(double delta) {
-    final nextZoom = (_currentZoom + delta).clamp(10.5, 17.5);
+    final nextZoom = (_currentZoom + delta).clamp(6.0, 17.5);
     _currentZoom = nextZoom;
     _mapController.move(_mapController.camera.center, nextZoom);
   }
@@ -3535,7 +3560,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
             options: MapOptions(
               initialCenter: const LatLng(9.0765, 7.4892),
               initialZoom: _currentZoom,
-              minZoom: 10.0,
+              minZoom: 6.0,
               maxZoom: 18.0,
               onPositionChanged: (camera, _) {
                 _currentZoom = camera.zoom;

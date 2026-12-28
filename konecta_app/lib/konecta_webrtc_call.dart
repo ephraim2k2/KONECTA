@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class IncomingVoiceCall {
   const IncomingVoiceCall({
@@ -36,9 +37,24 @@ class KonectaVoiceCallSession {
       {'urls': 'stun:stun.l.google.com:19302'},
       {'urls': 'stun:stun1.l.google.com:19302'},
       {'urls': 'stun:stun2.l.google.com:19302'},
+      {
+        'urls': [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:443',
+          'turn:openrelay.metered.ca:443?transport=tcp',
+        ],
+        'username': 'openrelayproject',
+        'credential': 'openrelayproject',
+      },
     ],
     'sdpSemantics': 'unified-plan',
   };
+
+  Future<bool> _ensureMicPermission() async {
+    if (kIsWeb) return true;
+    final status = await Permission.microphone.request();
+    return status.isGranted;
+  }
 
   CollectionReference<Map<String, dynamic>> _callsRef(String rideId) =>
       FirebaseFirestore.instance
@@ -60,6 +76,11 @@ class KonectaVoiceCallSession {
     _stateController.add('Ringing…');
 
     try {
+      final hasMic = await _ensureMicPermission();
+      if (!hasMic) {
+        if (!_disposed) _stateController.add('Mic permission denied');
+        return;
+      }
       _localStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
         'video': false,
@@ -144,8 +165,8 @@ class KonectaVoiceCallSession {
           }
         }
       });
-    } catch (_) {
-      if (!_disposed) _stateController.add('Mic unavailable');
+    } catch (e) {
+      if (!_disposed) _stateController.add('Call failed: ${e.toString().split('\n').first}');
     }
   }
 
@@ -158,6 +179,11 @@ class KonectaVoiceCallSession {
     _stateController.add('Connecting…');
 
     try {
+      final hasMic = await _ensureMicPermission();
+      if (!hasMic) {
+        if (!_disposed) _stateController.add('Mic permission denied');
+        return;
+      }
       final callDoc = _callsRef(rideId).doc(callId);
       final snap = await callDoc.get();
       final data = snap.data();

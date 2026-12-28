@@ -1738,6 +1738,16 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
     'abv': LatLng(9.0068, 7.2632),
     'hilton': LatLng(9.0846, 7.4945),
     'gwarinpa': LatLng(9.1080, 7.4050),
+    'kaduna': LatLng(10.5105, 7.4165),
+    'barnawa': LatLng(10.4765, 7.4295),
+    'zaria': LatLng(11.0855, 7.7199),
+    'kafanchan': LatLng(9.5813, 8.2926),
+    'mararaba': LatLng(9.0303, 7.6042),
+    'karu': LatLng(9.0167, 7.6167),
+    'keffi': LatLng(8.8465, 7.8735),
+    'akwanga': LatLng(8.9069, 8.4066),
+    'lafia': LatLng(8.4939, 8.5153),
+    'nasarawa': LatLng(8.4939, 8.5153),
   };
 
   late final AnimationController _controller;
@@ -1766,7 +1776,7 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
   }
 
   void _zoomBy(double delta) {
-    final nextZoom = (_currentZoom + delta).clamp(10.5, 17.5);
+    final nextZoom = (_currentZoom + delta).clamp(6.0, 17.5);
     _currentZoom = nextZoom;
     _mapController.move(_mapController.camera.center, nextZoom);
   }
@@ -1797,7 +1807,7 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
             options: MapOptions(
               initialCenter: pickupPoint,
               initialZoom: _currentZoom,
-              minZoom: 10.0,
+              minZoom: 6.0,
               maxZoom: 18.0,
               onPositionChanged: (camera, _) {
                 _currentZoom = camera.zoom;
