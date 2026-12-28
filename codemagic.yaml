@@ -59,6 +59,15 @@ workflows:
           if [ ! -d "ios" ]; then
             flutter create . --org com.konecta.app --platforms ios
           fi
+          if [ -f "GoogleService-Info.plist" ]; then
+            cp GoogleService-Info.plist ios/Runner/GoogleService-Info.plist
+          fi
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'KONECTA uses your location to show Abuja maps, nearby drivers, and pickup points.'" ios/Runner/Info.plist 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'KONECTA uses your microphone for in-app voice calls between rider and driver.'" ios/Runner/Info.plist 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'KONECTA uses the camera for driver face verification and vehicle photos.'" ios/Runner/Info.plist 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'KONECTA uses your photo library to upload driver verification documents.'" ios/Runner/Info.plist 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes array" ios/Runner/Info.plist 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :LSApplicationQueriesSchemes:0 string 'tel'" ios/Runner/Info.plist 2>/dev/null || true
       - name: Get packages
         script: flutter pub get
       - name: Generate app launcher icons
