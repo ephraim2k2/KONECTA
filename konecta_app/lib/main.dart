@@ -1023,8 +1023,6 @@ class _KonectaShellState extends State<KonectaShell> {
   Color get _borderCol => _isDark ? const Color(0xFF20372E) : KonectaColors.border;
   Color get _subtleBg => _isDark ? const Color(0xFF182B24) : KonectaColors.background;
   Color get _textCol => _isDark ? const Color(0xFFF1F7F4) : KonectaColors.textPrimary;
-  Color get _sosBg => _isDark ? const Color(0xFF271416) : KonectaColors.sosSoft;
-  Color get _sosBorder => _isDark ? const Color(0xFF5C2327) : const Color(0xFFFECACA);
 
   @override
   void initState() {
