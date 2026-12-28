@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'konecta_backend.dart';
+import 'konecta_webrtc_call.dart';
 
 class DriverPalette {
   static const primary = Color(0xFF0F6E4C);
@@ -583,6 +584,8 @@ class _DriverShellState extends State<DriverShell> {
   String _incomingPassengerPhone = '+2348035550192';
   String _activePassengerPhone = '+2348035550192';
   StreamSubscription<List<RideDoc>>? _requestsSub;
+  StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
+  String? _shownIncomingCallId;
   int _tripStage = 0;
   int _todayEarnings = 14200;
   final List<DriverCompletedTrip> _history = [
@@ -660,6 +663,7 @@ class _DriverShellState extends State<DriverShell> {
   @override
   void dispose() {
     _requestsSub?.cancel();
+    _incomingCallSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _vehicleCtrl.dispose();
@@ -872,6 +876,57 @@ class _DriverShellState extends State<DriverShell> {
     );
   }
 
+  void _listenForPassengerCall(String rideId, DriverRideRequest trip) {
+    _incomingCallSub?.cancel();
+    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).listen((call) {
+      if (!mounted || call == null || call.callId == _shownIncomingCallId) return;
+      _shownIncomingCallId = call.callId;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: Text('Incoming Call from ${trip.passengerName}'),
+          content: const Text('Your passenger is calling via KONECTA Voice.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                KonectaVoiceCallSession.declineCall(
+                  rideId: call.rideId,
+                  callId: call.callId,
+                );
+              },
+              child: const Text('Decline'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    fullscreenDialog: true,
+                    builder: (_) => _PassengerCallScreen(
+                      passengerName: trip.passengerName,
+                      pickupInfo: trip.pickup,
+                      rideId: call.rideId,
+                      incomingCallId: call.callId,
+                      onOpenMessage: () {
+                        Navigator.pop(context);
+                        _openPassengerChat(trip);
+                      },
+                      onCallEnded: () => _toast('Call ended'),
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.call_rounded, size: 18),
+              label: const Text('Answer'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
   void _openPassengerCall(DriverRideRequest trip) {
     showModalBottomSheet<void>(
       context: context,
@@ -914,6 +969,7 @@ class _DriverShellState extends State<DriverShell> {
                       builder: (_) => _PassengerCallScreen(
                         passengerName: trip.passengerName,
                         pickupInfo: trip.pickup,
+                        rideId: _activeRideDocId,
                         onOpenMessage: () {
                           Navigator.pop(context);
                           _openPassengerChat(trip);
@@ -1281,6 +1337,7 @@ class _DriverShellState extends State<DriverShell> {
                       _tripStage = 0;
                     });
                     if (docId != null) {
+                      _listenForPassengerCall(docId, req);
                       KonectaBackend.instance.acceptRide(
                         rideId: docId,
                         driverName: _nameCtrl.text.trim(),
@@ -1959,12 +2016,16 @@ class _PassengerCallScreen extends StatefulWidget {
   const _PassengerCallScreen({
     required this.passengerName,
     required this.pickupInfo,
+    this.rideId,
+    this.incomingCallId,
     required this.onOpenMessage,
     required this.onCallEnded,
   });
 
   final String passengerName;
   final String pickupInfo;
+  final String? rideId;
+  final String? incomingCallId;
   final VoidCallback onOpenMessage;
   final VoidCallback onCallEnded;
 
@@ -1973,29 +2034,61 @@ class _PassengerCallScreen extends StatefulWidget {
 }
 
 class _PassengerCallScreenState extends State<_PassengerCallScreen> {
+  final _callSession = KonectaVoiceCallSession();
+  StreamSubscription<String>? _stateSub;
   Timer? _timer;
   int _seconds = 0;
   bool _muted = false;
   bool _speaker = false;
+  String _callState = 'Ringing…';
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _seconds++);
+    _stateSub = _callSession.stateStream.listen((state) {
+      if (!mounted) return;
+      setState(() => _callState = state);
+      if (state == 'Connected' && _timer == null) {
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (mounted) setState(() => _seconds++);
+        });
+      } else if (state == 'Ended') {
+        Navigator.of(context).maybePop();
+      }
     });
+    if (widget.rideId != null) {
+      if (widget.incomingCallId != null) {
+        _callSession.answerCall(
+          rideId: widget.rideId!,
+          callId: widget.incomingCallId!,
+        );
+      } else {
+        _callSession.startCall(
+          rideId: widget.rideId!,
+          callerRole: 'driver',
+        );
+      }
+    } else {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _seconds++);
+      });
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _stateSub?.cancel();
+    _callSession.endCall();
     super.dispose();
   }
 
   String _status() {
-    if (_seconds < 2) return 'Ringing…';
-    final s = _seconds - 1;
-    return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+    if (_callState == 'Connected' || widget.rideId == null) {
+      if (widget.rideId == null && _seconds < 2) return 'Ringing…';
+      return '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
+    }
+    return _callState;
   }
 
   @override
@@ -2051,7 +2144,10 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                           foregroundColor: _muted ? DriverPalette.primaryDark : Colors.white,
                           minimumSize: const Size(56, 56),
                         ),
-                        onPressed: () => setState(() => _muted = !_muted),
+                        onPressed: () {
+                          setState(() => _muted = !_muted);
+                          _callSession.setMuted(_muted);
+                        },
                         icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
                       ),
                       IconButton.filled(
@@ -2060,7 +2156,10 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                           foregroundColor: _speaker ? DriverPalette.primaryDark : Colors.white,
                           minimumSize: const Size(56, 56),
                         ),
-                        onPressed: () => setState(() => _speaker = !_speaker),
+                        onPressed: () {
+                          setState(() => _speaker = !_speaker);
+                          _callSession.setSpeaker(_speaker);
+                        },
                         icon: const Icon(Icons.volume_up_rounded),
                       ),
                       IconButton.filled(

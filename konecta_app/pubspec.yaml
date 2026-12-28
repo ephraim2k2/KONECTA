@@ -13,6 +13,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_map: ^7.0.2
+  flutter_webrtc: ^0.12.0
   image_picker: ^1.1.2
   latlong2: ^0.9.1
   url_launcher: ^6.3.1

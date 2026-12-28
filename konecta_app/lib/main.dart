@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'driver_experience.dart';
 import 'konecta_backend.dart';
+import 'konecta_webrtc_call.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1019,6 +1020,8 @@ class _KonectaShellState extends State<KonectaShell> {
   bool _driverAccepted = false;
   String? _activeRideId;
   StreamSubscription<RideDoc?>? _rideSub;
+  StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
+  String? _shownIncomingCallId;
   String _assignedDriverName = 'Musa Ibrahim';
   String _assignedDriverPhone = '+2348034821190';
   String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
@@ -1053,6 +1056,7 @@ class _KonectaShellState extends State<KonectaShell> {
   @override
   void dispose() {
     _rideSub?.cancel();
+    _incomingCallSub?.cancel();
     _pickupController.dispose();
     _destController.dispose();
     _profileNameController.dispose();
@@ -1115,6 +1119,12 @@ class _KonectaShellState extends State<KonectaShell> {
     if (!mounted || rideId == null) return;
     _activeRideId = rideId;
     await _rideSub?.cancel();
+    await _incomingCallSub?.cancel();
+    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).listen((call) {
+      if (!mounted || call == null || call.callId == _shownIncomingCallId) return;
+      _shownIncomingCallId = call.callId;
+      _showIncomingDriverCallDialog(call);
+    });
     _rideSub = KonectaBackend.instance.streamRide(rideId).listen((ride) {
       if (!mounted || ride == null) return;
       if (ride.status == 'accepted' && !_driverAccepted) {
@@ -1648,6 +1658,52 @@ class _KonectaShellState extends State<KonectaShell> {
     );
   }
 
+  void _showIncomingDriverCallDialog(IncomingVoiceCall call) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text('Incoming Call from $_assignedDriverName'),
+        content: Text('$_assignedDriverVehicle is calling you via KONECTA Voice.'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              KonectaVoiceCallSession.declineCall(
+                rideId: call.rideId,
+                callId: call.callId,
+              );
+            },
+            child: const Text('Decline'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => _DriverCallScreen(
+                    driverName: _assignedDriverName,
+                    vehicleInfo: _assignedDriverVehicle,
+                    rideId: call.rideId,
+                    incomingCallId: call.callId,
+                    onOpenMessage: () {
+                      Navigator.pop(context);
+                      _openDriverChatSheet();
+                    },
+                    onCallEnded: () => _showToast('Call ended'),
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.call_rounded, size: 18),
+            label: const Text('Answer'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openDriverCallSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -1690,6 +1746,7 @@ class _KonectaShellState extends State<KonectaShell> {
                       builder: (_) => _DriverCallScreen(
                         driverName: _assignedDriverName,
                         vehicleInfo: _assignedDriverVehicle,
+                        rideId: _activeRideId,
                         onOpenMessage: () {
                           Navigator.pop(context);
                           _openDriverChatSheet();
@@ -3699,12 +3756,16 @@ class _DriverCallScreen extends StatefulWidget {
   const _DriverCallScreen({
     required this.driverName,
     required this.vehicleInfo,
+    this.rideId,
+    this.incomingCallId,
     required this.onOpenMessage,
     required this.onCallEnded,
   });
 
   final String driverName;
   final String vehicleInfo;
+  final String? rideId;
+  final String? incomingCallId;
   final VoidCallback onOpenMessage;
   final VoidCallback onCallEnded;
 
@@ -3713,31 +3774,63 @@ class _DriverCallScreen extends StatefulWidget {
 }
 
 class _DriverCallScreenState extends State<_DriverCallScreen> {
+  final _callSession = KonectaVoiceCallSession();
+  StreamSubscription<String>? _stateSub;
   Timer? _timer;
   int _seconds = 0;
   bool _muted = false;
   bool _speaker = false;
+  String _callState = 'Ringing…';
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _seconds++);
+    _stateSub = _callSession.stateStream.listen((state) {
+      if (!mounted) return;
+      setState(() => _callState = state);
+      if (state == 'Connected' && _timer == null) {
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (mounted) setState(() => _seconds++);
+        });
+      } else if (state == 'Ended') {
+        Navigator.of(context).maybePop();
+      }
     });
+    if (widget.rideId != null) {
+      if (widget.incomingCallId != null) {
+        _callSession.answerCall(
+          rideId: widget.rideId!,
+          callId: widget.incomingCallId!,
+        );
+      } else {
+        _callSession.startCall(
+          rideId: widget.rideId!,
+          callerRole: 'rider',
+        );
+      }
+    } else {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _seconds++);
+      });
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _stateSub?.cancel();
+    _callSession.endCall();
     super.dispose();
   }
 
   String _statusText() {
-    if (_seconds < 2) return 'Ringing…';
-    final connected = _seconds - 1;
-    final mins = (connected ~/ 60).toString().padLeft(2, '0');
-    final secs = (connected % 60).toString().padLeft(2, '0');
-    return '$mins:$secs';
+    if (_callState == 'Connected' || widget.rideId == null) {
+      if (widget.rideId == null && _seconds < 2) return 'Ringing…';
+      final mins = (_seconds ~/ 60).toString().padLeft(2, '0');
+      final secs = (_seconds % 60).toString().padLeft(2, '0');
+      return '$mins:$secs';
+    }
+    return _callState;
   }
 
   Widget _callControl({
@@ -3852,13 +3945,19 @@ class _DriverCallScreenState extends State<_DriverCallScreen> {
                         icon: _muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                         label: 'Mute',
                         active: _muted,
-                        onTap: () => setState(() => _muted = !_muted),
+                        onTap: () {
+                          setState(() => _muted = !_muted);
+                          _callSession.setMuted(_muted);
+                        },
                       ),
                       _callControl(
                         icon: Icons.volume_up_rounded,
                         label: 'Speaker',
                         active: _speaker,
-                        onTap: () => setState(() => _speaker = !_speaker),
+                        onTap: () {
+                          setState(() => _speaker = !_speaker);
+                          _callSession.setSpeaker(_speaker);
+                        },
                       ),
                       _callControl(
                         icon: Icons.chat_bubble_outline_rounded,

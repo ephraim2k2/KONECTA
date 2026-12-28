@@ -75,6 +75,24 @@ rules_version = '2';
 //   - text: string (required, 1..500 chars)
 //   - createdAt: timestamp (optional)
 //
+// Subcollection: rides/{rideId}/calls
+// Document ID: {callId}
+// Fields:
+//   - callerId: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+//   - callerRole: string (required, immutable, 'rider' | 'driver')
+//   - status: string (required, 'ringing' on create, 'ringing' | 'answered' | 'ended' on update)
+//   - offer: map (required, immutable, { sdp: string 1..50000, type: string 1..40 })
+//   - answer: map (optional, { sdp: string 1..50000, type: string 1..40 })
+//   - createdAt: timestamp (optional, immutable)
+//   - updatedAt: timestamp (optional)
+//
+// Subcollections: rides/{rideId}/calls/{callId}/callerCandidates, rides/{rideId}/calls/{callId}/calleeCandidates
+// Document ID: {candId}
+// Fields:
+//   - candidate: string (required, 1..2000 chars)
+//   - sdpMid: string | null (optional, 0..100 chars)
+//   - sdpMLineIndex: int | null (optional, 0..100)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -286,6 +304,37 @@ service cloud.firestore {
              (!('createdAt' in data) || data.createdAt is timestamp);
     }
 
+    function isValidSessionDescription(desc) {
+      return desc is map &&
+             desc.keys().hasOnly(['sdp', 'type']) &&
+             desc.keys().hasAll(['sdp', 'type']) &&
+             validString(desc.sdp, 1, 50000) &&
+             validString(desc.type, 1, 40);
+    }
+
+    function isValidRideCall(data) {
+      return hasOnlyAllowedFields([
+               'callerId', 'callerRole', 'status', 'offer', 'answer',
+               'createdAt', 'updatedAt'
+             ]) &&
+             hasRequiredFields(['callerId', 'callerRole', 'status', 'offer']) &&
+             validString(data.callerId, 1, 128) &&
+             data.callerRole in ['rider', 'driver'] &&
+             data.status in ['ringing', 'answered', 'ended'] &&
+             isValidSessionDescription(data.offer) &&
+             (!('answer' in data) || isValidSessionDescription(data.answer)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidIceCandidate(data) {
+      return hasOnlyAllowedFields(['candidate', 'sdpMid', 'sdpMLineIndex']) &&
+             hasRequiredFields(['candidate']) &&
+             validString(data.candidate, 1, 2000) &&
+             (!('sdpMid' in data) || data.sdpMid == null || validString(data.sdpMid, 0, 100)) &&
+             (!('sdpMLineIndex' in data) || data.sdpMLineIndex == null || (data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 100));
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -339,6 +388,36 @@ service cloud.firestore {
         allow create: if isRideParticipant(rideId) &&
                          isValidRideMessage(request.resource.data, rideId);
         allow update, delete: if false;
+      }
+
+      // 5. WebRTC voice call signaling subcollections
+      match /calls/{callId} {
+        allow read: if isRideParticipant(rideId);
+        allow create: if isRideParticipant(rideId) &&
+                         isValidRideCall(request.resource.data) &&
+                         request.resource.data.callerId == request.auth.uid &&
+                         request.resource.data.status == 'ringing' &&
+                         !('answer' in request.resource.data);
+        allow update: if isRideParticipant(rideId) &&
+                         isValidRideCall(request.resource.data) &&
+                         areImmutableFieldsUnchanged([
+                           'callerId', 'callerRole', 'offer', 'createdAt'
+                         ]);
+        allow delete: if false;
+
+        match /callerCandidates/{candId} {
+          allow read: if isRideParticipant(rideId);
+          allow create: if isRideParticipant(rideId) &&
+                           isValidIceCandidate(request.resource.data);
+          allow update, delete: if false;
+        }
+
+        match /calleeCandidates/{candId} {
+          allow read: if isRideParticipant(rideId);
+          allow create: if isRideParticipant(rideId) &&
+                           isValidIceCandidate(request.resource.data);
+          allow update, delete: if false;
+        }
       }
     }
 
