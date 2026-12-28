@@ -23,6 +23,17 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/konecta_logo_square.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/konecta_logo_square.png"
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/konecta_logo.png
+    - assets/icon/konecta_logo_square.png

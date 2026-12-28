@@ -667,11 +667,15 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.circle, size: 10, color: KonectaColors.primary),
-                      SizedBox(width: 6),
-                      Text(
+                      Image.asset(
+                        'assets/icon/konecta_logo.png',
+                        height: 22,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
                         'KONECTA',
                         style: TextStyle(
                           fontSize: 17,
@@ -1846,6 +1850,12 @@ class _KonectaShellState extends State<KonectaShell> {
         titleSpacing: 16,
         title: Row(
           children: [
+            Image.asset(
+              'assets/icon/konecta_logo.png',
+              height: 24,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 8),
             Text(
               'KONECTA',
               style: TextStyle(

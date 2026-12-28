@@ -31,6 +31,8 @@ workflows:
           EOF
       - name: Get packages
         script: flutter pub get
+      - name: Generate app launcher icons
+        script: dart run flutter_launcher_icons
       - name: Analyze Dart code
         script: flutter analyze --no-fatal-infos
       - name: Build Android APK (release)
@@ -59,6 +61,8 @@ workflows:
           fi
       - name: Get packages
         script: flutter pub get
+      - name: Generate app launcher icons
+        script: dart run flutter_launcher_icons
       - name: Analyze Dart code
         script: flutter analyze --no-fatal-infos
       - name: Build iOS Simulator / Unsigned IPA check
@@ -92,6 +96,8 @@ workflows:
           EOF
       - name: Get packages
         script: flutter pub get
+      - name: Generate app launcher icons
+        script: dart run flutter_launcher_icons
       - name: Analyze Dart code
         script: flutter analyze --no-fatal-infos
       - name: Build Driver Android APK (release)
