@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -1034,6 +1033,8 @@ class _KonectaShellState extends State<KonectaShell> {
   LatLng? _userLatLng;
   AbujaPricingConfig _pricingConfig = const AbujaPricingConfig();
   StreamSubscription<AbujaPricingConfig>? _pricingSub;
+  List<OnlineDriverLocation> _onlineDrivers = const [];
+  StreamSubscription<List<OnlineDriverLocation>>? _onlineDriversSub;
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1064,6 +1065,9 @@ class _KonectaShellState extends State<KonectaShell> {
     _pricingSub = KonectaBackend.instance.streamPricingConfig().listen((cfg) {
       if (mounted) setState(() => _pricingConfig = cfg);
     });
+    _onlineDriversSub = KonectaBackend.instance.streamOnlineDrivers().listen((drivers) {
+      if (mounted) setState(() => _onlineDrivers = drivers);
+    });
   }
 
   Future<void> _ensureLocationOn() async {
@@ -1078,6 +1082,7 @@ class _KonectaShellState extends State<KonectaShell> {
     _rideSub?.cancel();
     _incomingCallSub?.cancel();
     _pricingSub?.cancel();
+    _onlineDriversSub?.cancel();
     _pickupController.dispose();
     _destController.dispose();
     _profileNameController.dispose();
@@ -1165,7 +1170,12 @@ class _KonectaShellState extends State<KonectaShell> {
       distanceKm: _estimateDistanceKm(),
       paymentMethod: _paymentMethod,
     );
-    if (!mounted || rideId == null) return;
+    if (!mounted) return;
+    if (rideId == null) {
+      setState(() => _locatingDriver = false);
+      _showToast('Could not send ride request. Check internet connection.');
+      return;
+    }
     _activeRideId = rideId;
     await _rideSub?.cancel();
     await _incomingCallSub?.cancel();
@@ -2335,8 +2345,72 @@ class _KonectaShellState extends State<KonectaShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 98),
       children: [
-        // Floating Driver Offer Card
-        if (_locatingDriver || _driverAccepted) ...[
+        // Live Ride Request / Assigned Driver Card (real Firestore state)
+        if (_locatingDriver && !_driverAccepted) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: KonectaColors.primary, width: 1.4),
+              boxShadow: const [
+                BoxShadow(color: Color(0x14102837), blurRadius: 20, offset: Offset(0, 8)),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.6,
+                        color: KonectaColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Finding an available driver…',
+                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            '${_destController.text.isEmpty ? "Abuja Destination" : _destController.text} · ${formatNgn(offerFare)}',
+                            style: const TextStyle(fontSize: 12.5, color: KonectaColors.textMuted),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () {
+                    if (_activeRideId != null) {
+                      KonectaBackend.instance.updateRideStatus(_activeRideId!, 'cancelled');
+                    }
+                    _rideSub?.cancel();
+                    _incomingCallSub?.cancel();
+                    setState(() {
+                      _locatingDriver = false;
+                      _driverAccepted = false;
+                      _activeRideId = null;
+                    });
+                    _showToast('Ride request cancelled');
+                  },
+                  child: const Text('Cancel Request'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ] else if (_locatingDriver && _driverAccepted) ...[
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2363,29 +2437,30 @@ class _KonectaShellState extends State<KonectaShell> {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                'Musa Ibrahim',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                              Flexible(
+                                child: Text(
+                                  _assignedDriverName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                ),
                               ),
                               const SizedBox(width: 6),
-                              if (_driverAccepted)
-                                const Icon(
-                                  Icons.verified_rounded,
-                                  size: 16,
-                                  color: KonectaColors.primary,
-                                ),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 16,
+                                color: KonectaColors.primary,
+                              ),
                             ],
                           ),
-                          const Text(
-                            '★ 4.92 (1,240 trips) · White Toyota Camry',
-                            style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                          Text(
+                            _assignedDriverVehicle,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            _driverAccepted
-                                ? 'ABJ-482-KW · Arriving in 4 mins'
-                                : '4 mins · 1.2 km away',
-                            style: const TextStyle(
+                          const Text(
+                            'Driver accepted · On the way',
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: KonectaColors.primary,
@@ -2412,81 +2487,57 @@ class _KonectaShellState extends State<KonectaShell> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                if (!_driverAccepted)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            setState(() {
-                              _locatingDriver = false;
-                              _driverAccepted = false;
-                            });
-                            _showToast('Driver offer declined');
-                          },
-                          child: const Text('Decline'),
-                        ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _openDriverChatSheet,
+                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                        label: const Text('Message'),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () {
-                            setState(() => _driverAccepted = true);
-                            _showToast('Musa accepted your ride');
-                          },
-                          child: const Text('Accept'),
-                        ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _openDriverCallSheet,
+                        icon: const Icon(Icons.call_rounded, size: 18),
+                        label: const Text('Call Driver'),
                       ),
-                    ],
-                  )
-                else
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _openDriverChatSheet,
-                              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                              label: const Text('Message'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: _openDriverCallSheet,
-                              icon: const Icon(Icons.call_rounded, size: 18),
-                              label: const Text('Call Driver'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Verified KONECTA Partner · Trip Active',
-                            style: TextStyle(fontSize: 11.5, color: KonectaColors.textMuted),
-                          ),
-                          TextButton(
-                            onPressed: () => setState(() {
-                              _locatingDriver = false;
-                              _driverAccepted = false;
-                            }),
-                            child: const Text('Cancel Ride'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Verified KONECTA Partner · Trip Active',
+                      style: TextStyle(fontSize: 11.5, color: KonectaColors.textMuted),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        if (_activeRideId != null) {
+                          KonectaBackend.instance.updateRideStatus(_activeRideId!, 'cancelled');
+                        }
+                        _rideSub?.cancel();
+                        _incomingCallSub?.cancel();
+                        setState(() {
+                          _locatingDriver = false;
+                          _driverAccepted = false;
+                          _activeRideId = null;
+                        });
+                      },
+                      child: const Text('Cancel Ride'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(height: 14),
         ],
 
-        // Live Abuja Map View with nearby animated vehicles & interactive route
+        // Live Abuja Map View with real online drivers & interactive route
         _AbujaMapView(
           pickupLabel: _pickupController.text,
           destinationLabel: _destController.text.isEmpty
@@ -2495,6 +2546,7 @@ class _KonectaShellState extends State<KonectaShell> {
           locating: _locatingDriver,
           driverAccepted: _driverAccepted,
           userPoint: _userLatLng,
+          onlineDrivers: _onlineDrivers,
           onSelectDestination: (district) {
             setState(() => _destController.text = district);
             _showToast('Destination set to $district');
@@ -3357,24 +3409,6 @@ class _SosBottomSheetState extends State<_SosBottomSheet> {
 }
 
 
-class _MapVehicle {
-  const _MapVehicle({
-    required this.lat,
-    required this.lng,
-    required this.angle,
-    required this.isSuv,
-    required this.driftAmp,
-    required this.phase,
-  });
-
-  final double lat;
-  final double lng;
-  final double angle;
-  final bool isSuv;
-  final double driftAmp;
-  final double phase;
-}
-
 class _AbujaDistrictNode {
   const _AbujaDistrictNode(this.name, this.point);
   final String name;
@@ -3398,6 +3432,7 @@ class _AbujaMapView extends StatefulWidget {
     required this.locating,
     required this.driverAccepted,
     this.userPoint,
+    this.onlineDrivers = const [],
     required this.onSelectDestination,
     required this.onCenterTap,
   });
@@ -3407,6 +3442,7 @@ class _AbujaMapView extends StatefulWidget {
   final bool locating;
   final bool driverAccepted;
   final LatLng? userPoint;
+  final List<OnlineDriverLocation> onlineDrivers;
   final ValueChanged<String> onSelectDestination;
   final VoidCallback onCenterTap;
 
@@ -3414,34 +3450,15 @@ class _AbujaMapView extends StatefulWidget {
   State<_AbujaMapView> createState() => _AbujaMapViewState();
 }
 
-class _AbujaMapViewState extends State<_AbujaMapView>
-    with SingleTickerProviderStateMixin {
+class _AbujaMapViewState extends State<_AbujaMapView> {
   static const _defaultPickup = LatLng(9.0765, 7.4892); // Wuse II, Abuja
   LatLng get _pickupPoint => widget.userPoint ?? _defaultPickup;
-  static const _vehicles = [
-    _MapVehicle(lat: 9.0792, lng: 7.4835, angle: 0.45, isSuv: false, driftAmp: 0.0022, phase: 0.0),
-    _MapVehicle(lat: 9.0845, lng: 7.4945, angle: -0.6, isSuv: true, driftAmp: 0.0024, phase: 1.4),
-    _MapVehicle(lat: 9.0665, lng: 7.4980, angle: 2.3, isSuv: false, driftAmp: 0.0018, phase: 2.6),
-    _MapVehicle(lat: 9.0705, lng: 7.4750, angle: -1.1, isSuv: false, driftAmp: 0.0020, phase: 3.8),
-    _MapVehicle(lat: 9.0815, lng: 7.4905, angle: 0.9, isSuv: true, driftAmp: 0.0016, phase: 5.0),
-  ];
 
-  late final AnimationController _controller;
   final MapController _mapController = MapController();
   double _currentZoom = 13.0;
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat();
-  }
-
-  @override
   void dispose() {
-    _controller.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -3467,10 +3484,12 @@ class _AbujaMapViewState extends State<_AbujaMapView>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final destPoint = _destPoint();
     final statusText = widget.driverAccepted
-        ? 'Driver approaching · 4 mins'
+        ? 'Driver assigned · On the way'
         : widget.locating
-            ? 'Locating driver nearby…'
-            : '${_vehicles.length} cars nearby · Tap district';
+            ? 'Searching for online drivers…'
+            : widget.onlineDrivers.isEmpty
+                ? 'Tap a district on map'
+                : '${widget.onlineDrivers.length} online driver${widget.onlineDrivers.length == 1 ? '' : 's'}';
 
     final tileLayer = TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -3529,12 +3548,8 @@ class _AbujaMapViewState extends State<_AbujaMapView>
                   ),
                 ],
               ),
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  final t = _controller.value * math.pi * 2;
-                  return MarkerLayer(
-                    markers: [
+              MarkerLayer(
+                markers: [
                       // Tappable Abuja district markers
                       for (final node in _abujaNodes)
                         Marker(
@@ -3602,38 +3617,30 @@ class _AbujaMapViewState extends State<_AbujaMapView>
                         ),
                       ),
 
-                      // Animated nearby vehicles
-                      for (final v in _vehicles)
+                      // Real online drivers from Firestore
+                      for (final d in widget.onlineDrivers)
                         Marker(
-                          point: LatLng(
-                            v.lat + math.sin(t + v.phase) * v.driftAmp,
-                            v.lng + math.cos(t + v.phase) * v.driftAmp,
-                          ),
-                          width: 28,
-                          height: 28,
-                          child: Transform.rotate(
-                            angle: v.angle + math.sin(t + v.phase) * 0.15,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: v.isSuv ? KonectaColors.primaryDark : Colors.white,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: KonectaColors.primary, width: 1.5),
-                                boxShadow: const [
-                                  BoxShadow(color: Color(0x28000000), blurRadius: 4),
-                                ],
-                              ),
-                              child: Icon(
-                                Icons.directions_car_rounded,
-                                size: 15,
-                                color: v.isSuv ? Colors.white : KonectaColors.primaryDark,
-                              ),
+                          point: LatLng(d.lat, d.lng),
+                          width: 30,
+                          height: 30,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: KonectaColors.primary, width: 1.8),
+                              boxShadow: const [
+                                BoxShadow(color: Color(0x28000000), blurRadius: 4),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.directions_car_rounded,
+                              size: 16,
+                              color: KonectaColors.primaryDark,
                             ),
                           ),
                         ),
                     ],
-                  );
-                },
-              ),
+                  ),
             ],
           ),
 

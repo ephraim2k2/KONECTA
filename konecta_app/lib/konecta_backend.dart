@@ -70,6 +70,38 @@ class AbujaPricingConfig {
   }
 }
 
+class OnlineDriverLocation {
+  const OnlineDriverLocation({
+    required this.uid,
+    required this.name,
+    required this.vehicle,
+    required this.lat,
+    required this.lng,
+    required this.tier,
+  });
+
+  final String uid;
+  final String name;
+  final String vehicle;
+  final double lat;
+  final double lng;
+  final String tier;
+
+  factory OnlineDriverLocation.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    return OnlineDriverLocation(
+      uid: doc.id,
+      name: d['name'] as String? ?? 'Driver',
+      vehicle: d['vehicle'] as String? ?? 'Vehicle',
+      lat: (d['lat'] as num?)?.toDouble() ?? 9.0765,
+      lng: (d['lng'] as num?)?.toDouble() ?? 7.4892,
+      tier: d['tier'] as String? ?? 'comfort',
+    );
+  }
+}
+
 class RideDoc {
   const RideDoc({
     required this.id,
@@ -288,26 +320,41 @@ class KonectaBackend {
     double lng = 7.4892,
   }) async {
     if (!_initialized) return;
+    final cleanName = name.trim().isEmpty ? 'KONECTA Driver' : name.trim();
+    final cleanPhone = phone.trim().length >= 5 ? phone.trim() : '+2348000000000';
+    final cleanVehicle = vehicle.trim().isEmpty ? 'Sedan' : vehicle.trim();
+    final cleanPlate = plate.trim().length >= 2 ? plate.trim() : 'ABJ-001';
     final user = await ensureSignedIn(
-      name: name,
-      phone: phone,
+      name: cleanName,
+      phone: cleanPhone,
       role: 'driver',
     );
     if (user == null) return;
-    await _db!.collection('drivers').doc(user.uid).set({
-      'uid': user.uid,
-      'name': name,
-      'phone': phone,
-      'vehicle': vehicle,
-      'plate': plate,
-      'tier': tier,
-      'online': online,
-      'lat': lat,
-      'lng': lng,
-      'verified': true,
-      'rating': 4.9,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await _db!.collection('drivers').doc(user.uid).set({
+        'uid': user.uid,
+        'name': cleanName,
+        'phone': cleanPhone,
+        'vehicle': cleanVehicle,
+        'plate': cleanPlate,
+        'tier': tier,
+        'online': online,
+        'lat': lat,
+        'lng': lng,
+        'verified': true,
+        'rating': 4.9,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
+
+  Stream<List<OnlineDriverLocation>> streamOnlineDrivers() {
+    if (!_initialized) return const Stream<List<OnlineDriverLocation>>.empty();
+    return _db!
+        .collection('drivers')
+        .where('online', isEqualTo: true)
+        .snapshots()
+        .map((snap) => snap.docs.map(OnlineDriverLocation.fromFirestore).toList());
   }
 
   Stream<AbujaPricingConfig> streamPricingConfig() {
@@ -329,24 +376,26 @@ class KonectaBackend {
     required String paymentMethod,
   }) async {
     if (!_initialized) return null;
+    final cleanName = riderName.trim().isEmpty ? 'KONECTA Rider' : riderName.trim();
+    final cleanPhone = riderPhone.trim().length >= 5 ? riderPhone.trim() : '+2348000000000';
     try {
       final user = await ensureSignedIn(
-        name: riderName,
-        phone: riderPhone,
+        name: cleanName,
+        phone: cleanPhone,
         role: 'rider',
       );
       if (user == null) return null;
       final doc = await _db!.collection('rides').add({
         'riderId': user.uid,
-        'riderName': riderName,
-        'riderPhone': riderPhone,
+        'riderName': cleanName,
+        'riderPhone': cleanPhone,
         'driverId': null,
         'driverName': null,
         'driverPhone': null,
         'driverVehicle': null,
         'driverPlate': null,
-        'pickup': pickup,
-        'destination': destination,
+        'pickup': pickup.trim().isEmpty ? 'Wuse II, Abuja' : pickup.trim(),
+        'destination': destination.trim().isEmpty ? 'Transcorp Hilton' : destination.trim(),
         'tierId': tierId,
         'fareNgn': fareNgn,
         'recommendedFareNgn': recommendedFareNgn,
@@ -394,19 +443,23 @@ class KonectaBackend {
     required String driverPlate,
   }) async {
     if (!_initialized) return false;
+    final cleanName = driverName.trim().isEmpty ? 'KONECTA Driver' : driverName.trim();
+    final cleanPhone = driverPhone.trim().length >= 5 ? driverPhone.trim() : '+2348000000000';
+    final cleanVehicle = driverVehicle.trim().isEmpty ? 'Sedan' : driverVehicle.trim();
+    final cleanPlate = driverPlate.trim().length >= 2 ? driverPlate.trim() : 'ABJ-001';
     try {
       final user = await ensureSignedIn(
-        name: driverName,
-        phone: driverPhone,
+        name: cleanName,
+        phone: cleanPhone,
         role: 'driver',
       );
       if (user == null) return false;
       await _db!.collection('rides').doc(rideId).update({
         'driverId': user.uid,
-        'driverName': driverName,
-        'driverPhone': driverPhone,
-        'driverVehicle': driverVehicle,
-        'driverPlate': driverPlate,
+        'driverName': cleanName,
+        'driverPhone': cleanPhone,
+        'driverVehicle': cleanVehicle,
+        'driverPlate': cleanPlate,
         'status': 'accepted',
         'updatedAt': FieldValue.serverTimestamp(),
       });

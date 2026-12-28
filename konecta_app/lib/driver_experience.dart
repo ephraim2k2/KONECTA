@@ -85,45 +85,6 @@ class DriverCompletedTrip {
   final String paymentMethod;
 }
 
-const _driverSampleRequests = [
-  DriverRideRequest(
-    id: 'REQ-104',
-    passengerName: 'Ephraim Ogunlade',
-    rating: '4.94',
-    tripsCount: 48,
-    pickup: 'Wuse II — Aminu Kano Crescent',
-    destination: 'Transcorp Hilton, Maitama',
-    distanceKm: 4.8,
-    etaMins: 4,
-    fareNgn: 3800,
-    paymentMethod: 'Card',
-  ),
-  DriverRideRequest(
-    id: 'REQ-105',
-    passengerName: 'Amina Bello',
-    rating: '4.89',
-    tripsCount: 31,
-    pickup: 'Jabi Lake Mall',
-    destination: 'Central Business District (CBD)',
-    distanceKm: 7.2,
-    etaMins: 6,
-    fareNgn: 5200,
-    paymentMethod: 'Transfer',
-  ),
-  DriverRideRequest(
-    id: 'REQ-106',
-    passengerName: 'Chidi Nwosu',
-    rating: '4.97',
-    tripsCount: 84,
-    pickup: 'Asokoro — Yakubu Gowon',
-    destination: 'Abuja Airport (ABV)',
-    distanceKm: 22.5,
-    etaMins: 5,
-    fareNgn: 16500,
-    paymentMethod: 'Corporate',
-  ),
-];
-
 String _formatDriverNgn(int amount) {
   final str = amount.toString();
   final buffer = StringBuffer();
@@ -577,8 +538,7 @@ class DriverShell extends StatefulWidget {
 class _DriverShellState extends State<DriverShell> {
   int _tab = 0; // 0: Drive, 1: Earnings, 2: Profile
   bool _isOnline = true;
-  int _requestIndex = 0;
-  DriverRideRequest? _incomingRequest = _driverSampleRequests[0];
+  DriverRideRequest? _incomingRequest;
   DriverRideRequest? _activeTrip;
   String? _incomingRideDocId;
   String? _activeRideDocId;
@@ -1098,10 +1058,12 @@ class _DriverShellState extends State<DriverShell> {
               onTap: () {
                 setState(() {
                   _isOnline = !_isOnline;
-                  if (_isOnline && _activeTrip == null && _incomingRequest == null) {
-                    _incomingRequest = _driverSampleRequests[_requestIndex];
+                  if (!_isOnline) {
+                    _incomingRequest = null;
+                    _incomingRideDocId = null;
                   }
                 });
+                _syncDriverOnlineState();
                 _toast(_isOnline ? 'You are Online in Abuja' : 'You are Offline');
               },
               child: Container(
@@ -1201,10 +1163,8 @@ class _DriverShellState extends State<DriverShell> {
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: () {
-                    setState(() {
-                      _isOnline = true;
-                      _incomingRequest ??= _driverSampleRequests[_requestIndex];
-                    });
+                    setState(() => _isOnline = true);
+                    _syncDriverOnlineState();
                   },
                   child: const Text('Go Online'),
                 ),
@@ -1223,21 +1183,17 @@ class _DriverShellState extends State<DriverShell> {
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: _borderCol),
             ),
-            child: Column(
+            child: const Column(
               children: [
-                const Text(
-                  'Searching for nearby riders…',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                Text(
+                  'Online · Waiting for live ride requests…',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _requestIndex = (_requestIndex + 1) % _driverSampleRequests.length;
-                      _incomingRequest = _driverSampleRequests[_requestIndex];
-                    });
-                  },
-                  child: const Text('Simulate Incoming Request'),
+                SizedBox(height: 6),
+                Text(
+                  'New passenger requests in Abuja will appear here automatically.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: DriverPalette.textMuted),
                 ),
               ],
             ),
@@ -1346,8 +1302,22 @@ class _DriverShellState extends State<DriverShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                  onPressed: () {
+                  onPressed: () async {
                     final docId = _incomingRideDocId;
+                    if (docId == null) return;
+                    final ok = await KonectaBackend.instance.acceptRide(
+                      rideId: docId,
+                      driverName: _nameCtrl.text.trim(),
+                      driverPhone: _phoneCtrl.text.trim(),
+                      driverVehicle: _vehicleCtrl.text.trim(),
+                      driverPlate: _plateCtrl.text.trim(),
+                    );
+                    if (!mounted) return;
+                    if (!ok) {
+                      _toast('Could not accept ride. Check connection.');
+                      return;
+                    }
+                    _listenForPassengerCall(docId, req);
                     setState(() {
                       _activeTrip = req;
                       _activeRideDocId = docId;
@@ -1356,16 +1326,6 @@ class _DriverShellState extends State<DriverShell> {
                       _incomingRideDocId = null;
                       _tripStage = 0;
                     });
-                    if (docId != null) {
-                      _listenForPassengerCall(docId, req);
-                      KonectaBackend.instance.acceptRide(
-                        rideId: docId,
-                        driverName: _nameCtrl.text.trim(),
-                        driverPhone: _phoneCtrl.text.trim(),
-                        driverVehicle: _vehicleCtrl.text.trim(),
-                        driverPlate: _plateCtrl.text.trim(),
-                      );
-                    }
                     _toast('Accepted ${req.passengerName}');
                   },
                   child: const Text('Accept Ride'),
