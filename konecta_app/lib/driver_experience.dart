@@ -1166,6 +1166,7 @@ class _DriverShellState extends State<DriverShell> {
           destLabel: active?.destination ?? incoming?.destination ?? 'Ready for trips',
           hasRoute: active != null || (incoming != null && _isOnline),
           driverPoint: _driverLatLng,
+          etaLabel: active != null ? _driverRemainingLabel(active) : null,
         ),
         const SizedBox(height: 14),
         if (!_isOnline)
@@ -1372,6 +1373,26 @@ class _DriverShellState extends State<DriverShell> {
     );
   }
 
+  String _driverRemainingLabel(DriverRideRequest trip) {
+    if (_tripStage == 1) return 'Arrived at pickup';
+    final current = _driverLatLng ?? const LatLng(9.0765, 7.4892);
+    final targetLabel = _tripStage == 0 ? trip.pickup : trip.destination;
+    final target = _resolveDriverCoord(
+      targetLabel,
+      _tripStage == 0 ? const LatLng(9.0765, 7.4892) : const LatLng(9.0882, 7.4934),
+    );
+    final meters = Geolocator.distanceBetween(
+      current.latitude,
+      current.longitude,
+      target.latitude,
+      target.longitude,
+    );
+    final roadKm = ((meters / 1000.0) * 1.25).clamp(0.1, 350.0);
+    final etaMins = ((roadKm / 32.0) * 60).round().clamp(1, 360);
+    final suffix = _tripStage == 0 ? 'to pickup' : 'to destination';
+    return 'ETA ~$etaMins min${etaMins == 1 ? '' : 's'} · ${roadKm.toStringAsFixed(1)} km $suffix';
+  }
+
   Widget _buildActiveTripCard(DriverRideRequest trip) {
     final stageTitles = ['Heading to Pickup', 'Arrived at Pickup', 'Trip in Progress'];
     final nextButtonLabels = [
@@ -1442,6 +1463,15 @@ class _DriverShellState extends State<DriverShell> {
           const SizedBox(height: 10),
           Text('Pickup: ${trip.pickup}', style: const TextStyle(fontSize: 12.5)),
           Text('Dropoff: ${trip.destination}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            _driverRemainingLabel(trip),
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: DriverPalette.primary,
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -1753,6 +1783,38 @@ class _DriverShellState extends State<DriverShell> {
   }
 }
 
+const _driverAbujaCoords = <String, LatLng>{
+  'wuse': LatLng(9.0765, 7.4892),
+  'maitama': LatLng(9.0882, 7.4934),
+  'cbd': LatLng(9.0579, 7.4951),
+  'central': LatLng(9.0579, 7.4951),
+  'asokoro': LatLng(9.0430, 7.5240),
+  'jabi': LatLng(9.0643, 7.4244),
+  'garki': LatLng(9.0355, 7.4934),
+  'airport': LatLng(9.0068, 7.2632),
+  'abv': LatLng(9.0068, 7.2632),
+  'hilton': LatLng(9.0846, 7.4945),
+  'gwarinpa': LatLng(9.1080, 7.4050),
+  'kaduna': LatLng(10.5105, 7.4165),
+  'barnawa': LatLng(10.4765, 7.4295),
+  'zaria': LatLng(11.0855, 7.7199),
+  'kafanchan': LatLng(9.5813, 8.2926),
+  'mararaba': LatLng(9.0303, 7.6042),
+  'karu': LatLng(9.0167, 7.6167),
+  'keffi': LatLng(8.8465, 7.8735),
+  'akwanga': LatLng(8.9069, 8.4066),
+  'lafia': LatLng(8.4939, 8.5153),
+  'nasarawa': LatLng(8.4939, 8.5153),
+};
+
+LatLng _resolveDriverCoord(String label, LatLng fallback) {
+  final lower = label.toLowerCase();
+  for (final entry in _driverAbujaCoords.entries) {
+    if (lower.contains(entry.key)) return entry.value;
+  }
+  return fallback;
+}
+
 class _DriverAbujaMap extends StatefulWidget {
   const _DriverAbujaMap({
     required this.isDark,
@@ -1761,6 +1823,7 @@ class _DriverAbujaMap extends StatefulWidget {
     required this.destLabel,
     required this.hasRoute,
     this.driverPoint,
+    this.etaLabel,
   });
 
   final bool isDark;
@@ -1769,36 +1832,13 @@ class _DriverAbujaMap extends StatefulWidget {
   final String destLabel;
   final bool hasRoute;
   final LatLng? driverPoint;
+  final String? etaLabel;
 
   @override
   State<_DriverAbujaMap> createState() => _DriverAbujaMapState();
 }
 
 class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProviderStateMixin {
-  static const _abujaCoords = <String, LatLng>{
-    'wuse': LatLng(9.0765, 7.4892),
-    'maitama': LatLng(9.0882, 7.4934),
-    'cbd': LatLng(9.0579, 7.4951),
-    'central': LatLng(9.0579, 7.4951),
-    'asokoro': LatLng(9.0430, 7.5240),
-    'jabi': LatLng(9.0643, 7.4244),
-    'garki': LatLng(9.0355, 7.4934),
-    'airport': LatLng(9.0068, 7.2632),
-    'abv': LatLng(9.0068, 7.2632),
-    'hilton': LatLng(9.0846, 7.4945),
-    'gwarinpa': LatLng(9.1080, 7.4050),
-    'kaduna': LatLng(10.5105, 7.4165),
-    'barnawa': LatLng(10.4765, 7.4295),
-    'zaria': LatLng(11.0855, 7.7199),
-    'kafanchan': LatLng(9.5813, 8.2926),
-    'mararaba': LatLng(9.0303, 7.6042),
-    'karu': LatLng(9.0167, 7.6167),
-    'keffi': LatLng(8.8465, 7.8735),
-    'akwanga': LatLng(8.9069, 8.4066),
-    'lafia': LatLng(8.4939, 8.5153),
-    'nasarawa': LatLng(8.4939, 8.5153),
-  };
-
   late final AnimationController _controller;
   final MapController _mapController = MapController();
   double _currentZoom = 13.0;
@@ -1816,13 +1856,8 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
     super.dispose();
   }
 
-  LatLng _resolvePoint(String label, LatLng fallback) {
-    final lower = label.toLowerCase();
-    for (final entry in _abujaCoords.entries) {
-      if (lower.contains(entry.key)) return entry.value;
-    }
-    return fallback;
-  }
+  LatLng _resolvePoint(String label, LatLng fallback) =>
+      _resolveDriverCoord(label, fallback);
 
   void _zoomBy(double delta) {
     final nextZoom = (_currentZoom + delta).clamp(6.0, 17.5);
@@ -1961,7 +1996,8 @@ class _DriverAbujaMapState extends State<_DriverAbujaMap> with SingleTickerProvi
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                widget.isOnline ? 'Abuja Live Radar · Active' : 'Radar Paused',
+                widget.etaLabel ??
+                    (widget.isOnline ? 'Live Radar · Active' : 'Radar Paused'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

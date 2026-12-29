@@ -1145,25 +1145,40 @@ class _KonectaShellState extends State<KonectaShell> {
     if (_assignedRideStatus == 'arriving') {
       return 'Driver has arrived at pickup';
     }
-    if (_assignedRideStatus == 'in_progress') {
-      return 'Trip in progress';
-    }
+    LatLng? driverPos;
     final driverId = _assignedDriverId;
     if (driverId != null) {
       for (final d in _onlineDrivers) {
         if (d.uid == driverId) {
-          final pickup = _userLatLng ?? const LatLng(9.0765, 7.4892);
-          final meters = Geolocator.distanceBetween(
-            pickup.latitude,
-            pickup.longitude,
-            d.lat,
-            d.lng,
-          );
-          final roadKm = (meters / 1000.0) * 1.25;
-          final etaMins = ((roadKm / 32.0) * 60).round().clamp(1, 120);
-          return 'ETA: ~$etaMins min${etaMins == 1 ? '' : 's'} · ${roadKm.toStringAsFixed(1)} km';
+          driverPos = LatLng(d.lat, d.lng);
+          break;
         }
       }
+    }
+    if (_assignedRideStatus == 'in_progress') {
+      final current = driverPos ?? _userLatLng ?? const LatLng(9.0765, 7.4892);
+      final dest = _resolveDestinationPoint();
+      final meters = Geolocator.distanceBetween(
+        current.latitude,
+        current.longitude,
+        dest.latitude,
+        dest.longitude,
+      );
+      final roadKm = ((meters / 1000.0) * 1.25).clamp(0.1, 350.0);
+      final etaMins = ((roadKm / 32.0) * 60).round().clamp(1, 360);
+      return 'In progress · ETA ~$etaMins min${etaMins == 1 ? '' : 's'} · ${roadKm.toStringAsFixed(1)} km left';
+    }
+    if (driverPos != null) {
+      final pickup = _userLatLng ?? const LatLng(9.0765, 7.4892);
+      final meters = Geolocator.distanceBetween(
+        pickup.latitude,
+        pickup.longitude,
+        driverPos.latitude,
+        driverPos.longitude,
+      );
+      final roadKm = ((meters / 1000.0) * 1.25).clamp(0.1, 350.0);
+      final etaMins = ((roadKm / 32.0) * 60).round().clamp(1, 360);
+      return 'ETA: ~$etaMins min${etaMins == 1 ? '' : 's'} · ${roadKm.toStringAsFixed(1)} km away';
     }
     return 'Calculating driver ETA…';
   }
