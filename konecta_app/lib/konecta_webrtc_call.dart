@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, ValueNotifier;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -30,6 +30,37 @@ class KonectaVoiceCallSession {
   bool _disposed = false;
   bool _remoteDescriptionSet = false;
   final List<RTCIceCandidate> _pendingRemoteCandidates = [];
+
+  // Speaker is ON by default so two phones on a table can actually be heard.
+  bool _speakerOn = true;
+  bool _connectedReported = false;
+
+  // Live connection diagnostics shown on the call screen.
+  final ValueNotifier<String> diagnostics = ValueNotifier<String>('ICE: starting');
+  String _iceState = 'new';
+  int _hostCands = 0;
+  int _srflxCands = 0;
+  int _relayCands = 0;
+  String _signalError = '';
+
+  void _noteLocalCandidate(String? c) {
+    if (c == null) return;
+    if (c.contains(' typ relay')) {
+      _relayCands++;
+    } else if (c.contains(' typ srflx')) {
+      _srflxCands++;
+    } else if (c.contains(' typ host')) {
+      _hostCands++;
+    }
+    _updateDiag();
+  }
+
+  void _updateDiag() {
+    if (_disposed) return;
+    final err = _signalError.isEmpty ? '' : ' · $_signalError';
+    diagnostics.value =
+        'ICE: $_iceState · host $_hostCands · stun $_srflxCands · relay $_relayCands$err';
+  }
 
   final _stateController = StreamController<String>.broadcast();
   Stream<String> get stateStream => _stateController.stream;
@@ -68,8 +99,9 @@ class KonectaVoiceCallSession {
   void _markConnected() {
     if (_disposed) return;
     _stateController.add('Connected');
-    if (!kIsWeb) {
-      Helper.setSpeakerphoneOn(false).catchError((_) {});
+    if (!kIsWeb && !_connectedReported) {
+      _connectedReported = true;
+      Helper.setSpeakerphoneOn(_speakerOn).catchError((_) {});
     }
   }
 
@@ -83,14 +115,12 @@ class KonectaVoiceCallSession {
           track.enabled = true;
         }
       }
-      _markConnected();
     };
 
     pc.onAddStream = (MediaStream stream) {
       for (final track in stream.getAudioTracks()) {
         track.enabled = true;
       }
-      _markConnected();
     };
 
     pc.onConnectionState = (RTCPeerConnectionState state) {
@@ -106,6 +136,8 @@ class KonectaVoiceCallSession {
 
     pc.onIceConnectionState = (RTCIceConnectionState state) {
       if (_disposed) return;
+      _iceState = state.toString().split('.').last.replaceFirst('RTCIceConnectionState', '');
+      _updateDiag();
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
         _markConnected();
@@ -178,13 +210,17 @@ class KonectaVoiceCallSession {
 
       _pc!.onIceCandidate = (RTCIceCandidate candidate) {
         if (candidate.candidate == null || _disposed) return;
+        _noteLocalCandidate(candidate.candidate);
         final payload = {
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
           'sdpMLineIndex': candidate.sdpMLineIndex,
         };
         if (callDocCreated) {
-          callDoc.collection('callerCandidates').add(payload);
+          callDoc.collection('callerCandidates').add(payload).then((_) {}, onError: (Object _) {
+            _signalError = 'signal write denied';
+            _updateDiag();
+          });
         } else {
           localIceQueue.add(payload);
         }
@@ -296,10 +332,14 @@ class KonectaVoiceCallSession {
 
       _pc!.onIceCandidate = (RTCIceCandidate candidate) {
         if (candidate.candidate == null || _disposed) return;
+        _noteLocalCandidate(candidate.candidate);
         callDoc.collection('calleeCandidates').add({
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
           'sdpMLineIndex': candidate.sdpMLineIndex,
+        }).then((_) {}, onError: (Object _) {
+          _signalError = 'signal write denied';
+          _updateDiag();
         });
       };
 
@@ -403,6 +443,7 @@ class KonectaVoiceCallSession {
   }
 
   Future<void> setSpeaker(bool speakerOn) async {
+    _speakerOn = speakerOn;
     if (kIsWeb) return;
     try {
       await Helper.setSpeakerphoneOn(speakerOn);

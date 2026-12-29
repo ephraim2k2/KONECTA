@@ -885,7 +885,9 @@ class _DriverShellState extends State<DriverShell> {
 
   void _listenForPassengerCall(String rideId, DriverRideRequest trip) {
     _incomingCallSub?.cancel();
-    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).listen((call) {
+    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).handleError((Object e) {
+      if (mounted) _toast('Incoming call listener error: ${e.toString().split('\n').first}');
+    }).listen((call) {
       if (!mounted || call == null || call.callId == _shownIncomingCallId) return;
       _shownIncomingCallId = call.callId;
       showDialog<void>(
@@ -2117,7 +2119,7 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
   Timer? _timer;
   int _seconds = 0;
   bool _muted = false;
-  bool _speaker = false;
+  bool _speaker = true;
   String _callState = 'Ringing…';
 
   @override
@@ -2208,6 +2210,15 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                   Text(
                     _status(),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF86EFAC)),
+                  ),
+                  const SizedBox(height: 8),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _callSession.diagnostics,
+                    builder: (context, value, _) => Text(
+                      value,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11, color: Colors.white54),
+                    ),
                   ),
                 ],
               ),
