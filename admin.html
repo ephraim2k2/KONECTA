@@ -304,6 +304,7 @@
         <button class="tab-btn active" data-tab="ridesPanel" type="button">Live Rides</button>
         <button class="tab-btn" data-tab="driversPanel" type="button">Drivers</button>
         <button class="tab-btn" data-tab="pricingPanel" type="button">Fare Pricing</button>
+        <button class="tab-btn" data-tab="voicePanel" type="button">Voice Calls (Agora)</button>
         <button class="tab-btn" data-tab="usersPanel" type="button">Users</button>
       </div>
 
@@ -413,6 +414,24 @@
           </div>
           <button class="btn-primary" type="submit">Save Live Pricing to App</button>
           <div id="pricingStatus" class="status-msg"></div>
+        </form>
+      </section>
+
+      <!-- Voice Calls (Agora) Panel -->
+      <section id="voicePanel" class="panel hidden">
+        <div class="panel-head">
+          <h2>In-App Voice Calls (Agora RTC · <code>pricing/agora</code>)</h2>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">
+          Paste your 32-character Agora <strong>App ID</strong> and <strong>Primary Certificate</strong> from Agora Studio. Your certificate is stored securely in Firestore (never committed to GitHub), and mobile devices automatically sign short-lived <code>007</code> voice tokens per call.
+        </p>
+        <form id="agoraForm">
+          <label for="agoraAppIdInput">Agora App ID (32 hex chars)</label>
+          <input id="agoraAppIdInput" type="text" value="c126d90ef925412a99cdb0dfb3b35e96" minlength="32" maxlength="32" required />
+          <label for="agoraCertInput">Agora Primary Certificate (32 hex chars)</label>
+          <input id="agoraCertInput" type="password" placeholder="Paste Primary certificate (bdbb2f...2d46)" minlength="32" maxlength="32" required />
+          <button class="btn-primary" type="submit">Save Agora Voice Credentials</button>
+          <div id="agoraStatus" class="status-msg"></div>
         </form>
       </section>
 
@@ -661,6 +680,15 @@
           }
         }),
       );
+
+      unsubscribers.push(
+        onSnapshot(doc(db, 'pricing', 'agora'), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          if (d.appId) document.getElementById('agoraAppIdInput').value = d.appId;
+          if (d.appCertificate) document.getElementById('agoraCertInput').value = d.appCertificate;
+        }),
+      );
     }
 
     function stopListeners() {
@@ -717,7 +745,7 @@
       btn.addEventListener('click', () => {
         for (const b of document.querySelectorAll('.tab-btn')) b.classList.remove('active');
         btn.classList.add('active');
-        for (const p of ['ridesPanel', 'driversPanel', 'pricingPanel', 'usersPanel']) {
+        for (const p of ['ridesPanel', 'driversPanel', 'pricingPanel', 'voicePanel', 'usersPanel']) {
           document.getElementById(p).classList.toggle('hidden', p !== btn.dataset.tab);
         }
       });
@@ -752,6 +780,21 @@
           updatedAt: serverTimestamp(),
         });
         statusEl.textContent = 'Saved! Mobile apps will use the new prices immediately.';
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
+      }
+    });
+    document.getElementById('agoraForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('agoraStatus');
+      statusEl.textContent = 'Saving…';
+      try {
+        await setDoc(doc(db, 'pricing', 'agora'), {
+          appId: document.getElementById('agoraAppIdInput').value.trim(),
+          appCertificate: document.getElementById('agoraCertInput').value.trim(),
+          updatedAt: serverTimestamp(),
+        });
+        statusEl.textContent = 'Saved! In-app Agora voice calls are now authenticated and active.';
       } catch (err) {
         statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
       }

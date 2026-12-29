@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:permission_handler/permission_handler.dart';
+import 'agora_token_builder.dart';
 
 class IncomingVoiceCall {
   const IncomingVoiceCall({
@@ -20,7 +21,7 @@ class IncomingVoiceCall {
 }
 
 class KonectaVoiceCallSession {
-  static const String agoraAppId = '2d769fa712e64459a165c888ff3db160';
+  static const String defaultAgoraAppId = 'c126d90ef925412a99cdb0dfb3b35e96';
 
   RtcEngine? _engine;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _callSub;
@@ -49,12 +50,43 @@ class KonectaVoiceCallSession {
   }
 
   Future<void> _initAndJoinAgora(String channelId) async {
+    var appId = defaultAgoraAppId;
+    var appCert = '';
+    try {
+      final cfgSnap = await FirebaseFirestore.instance
+          .collection('pricing')
+          .doc('agora')
+          .get();
+      final cfg = cfgSnap.data();
+      if (cfg != null) {
+        final remoteId = (cfg['appId'] as String?)?.trim() ?? '';
+        final remoteCert = (cfg['appCertificate'] as String?)?.trim() ?? '';
+        if (remoteId.length == 32) appId = remoteId;
+        if (remoteCert.length == 32) appCert = remoteCert;
+      }
+    } catch (_) {}
+
+    final token = appCert.isNotEmpty
+        ? AgoraTokenBuilder.buildRtcToken(
+            appId: appId,
+            appCertificate: appCert,
+            channelName: channelId,
+            uid: 0,
+            expireSeconds: 3600,
+          )
+        : '';
+
+    if (token.isEmpty) {
+      diagnostics.value =
+          'Agora: Add Primary Certificate in Super Admin > Voice Calls';
+    }
+
     final engine = createAgoraRtcEngine();
     _engine = engine;
 
     await engine.initialize(
-      const RtcEngineContext(
-        appId: agoraAppId,
+      RtcEngineContext(
+        appId: appId,
         channelProfile: ChannelProfileType.channelProfileCommunication,
       ),
     );
@@ -86,7 +118,7 @@ class KonectaVoiceCallSession {
           if (err == ErrorCodeType.errInvalidToken ||
               err == ErrorCodeType.errTokenExpired) {
             diagnostics.value =
-                'Agora: Disable Certificate in Agora Console > Manage credentials';
+                'Agora: Paste Primary Certificate in Super Admin > Voice Calls';
           } else {
             diagnostics.value = 'Agora error: ${err.name}';
           }
@@ -102,7 +134,7 @@ class KonectaVoiceCallSession {
     }
 
     await engine.joinChannel(
-      token: '',
+      token: token,
       channelId: channelId,
       uid: 0,
       options: const ChannelMediaOptions(
