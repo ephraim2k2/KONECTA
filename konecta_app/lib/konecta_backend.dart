@@ -119,6 +119,8 @@ class RideDoc {
     this.driverPhone,
     this.driverVehicle,
     this.driverPlate,
+    this.driverSelfieB64,
+    this.driverVehicleB64,
     this.createdAt,
   });
 
@@ -137,6 +139,8 @@ class RideDoc {
   final String? driverPhone;
   final String? driverVehicle;
   final String? driverPlate;
+  final String? driverSelfieB64;
+  final String? driverVehicleB64;
   final DateTime? createdAt;
 
   factory RideDoc.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -157,6 +161,8 @@ class RideDoc {
       driverPhone: d['driverPhone'] as String?,
       driverVehicle: d['driverVehicle'] as String?,
       driverPlate: d['driverPlate'] as String?,
+      driverSelfieB64: d['driverSelfieB64'] as String?,
+      driverVehicleB64: d['driverVehicleB64'] as String?,
       createdAt: d['createdAt'] is Timestamp
           ? (d['createdAt'] as Timestamp).toDate()
           : null,
@@ -448,6 +454,8 @@ class KonectaBackend {
     required String driverPhone,
     required String driverVehicle,
     required String driverPlate,
+    String? driverSelfieB64,
+    String? driverVehicleB64,
   }) async {
     if (!_initialized) return false;
     final cleanName = driverName.trim().isEmpty ? 'KONECTA Driver' : driverName.trim();
@@ -461,7 +469,7 @@ class KonectaBackend {
         role: 'driver',
       );
       if (user == null) return false;
-      await _db!.collection('rides').doc(rideId).update({
+      final payload = <String, dynamic>{
         'driverId': user.uid,
         'driverName': cleanName,
         'driverPhone': cleanPhone,
@@ -469,7 +477,18 @@ class KonectaBackend {
         'driverPlate': cleanPlate,
         'status': 'accepted',
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      if (driverSelfieB64 != null &&
+          driverSelfieB64.isNotEmpty &&
+          driverSelfieB64.length <= 290000) {
+        payload['driverSelfieB64'] = driverSelfieB64;
+      }
+      if (driverVehicleB64 != null &&
+          driverVehicleB64.isNotEmpty &&
+          driverVehicleB64.length <= 290000) {
+        payload['driverVehicleB64'] = driverVehicleB64;
+      }
+      await _db!.collection('rides').doc(rideId).update(payload);
       return true;
     } catch (e) {
       lastError = e.toString();

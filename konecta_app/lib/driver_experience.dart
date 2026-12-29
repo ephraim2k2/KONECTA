@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -185,7 +186,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
         preferredCameraDevice: CameraDevice.front,
-        imageQuality: 80,
+        maxWidth: 400,
+        imageQuality: 55,
       );
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
@@ -212,7 +214,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
     try {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
-        imageQuality: 80,
+        maxWidth: 480,
+        imageQuality: 55,
       );
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
@@ -1311,6 +1314,12 @@ class _DriverShellState extends State<DriverShell> {
                       driverPhone: _phoneCtrl.text.trim(),
                       driverVehicle: _vehicleCtrl.text.trim(),
                       driverPlate: _plateCtrl.text.trim(),
+                      driverSelfieB64: widget.profile.selfie != null
+                          ? base64Encode(widget.profile.selfie!)
+                          : null,
+                      driverVehicleB64: widget.profile.vehiclePhoto != null
+                          ? base64Encode(widget.profile.vehiclePhoto!)
+                          : null,
                     );
                     if (!mounted) return;
                     if (!ok) {

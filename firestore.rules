@@ -52,6 +52,8 @@ rules_version = '2';
 //   - driverPhone: string (optional, 5..30 chars)
 //   - driverVehicle: string (optional, 1..100 chars)
 //   - driverPlate: string (optional, 2..30 chars)
+//   - driverSelfieB64: string (optional, <= 300000 chars)
+//   - driverVehicleB64: string (optional, <= 300000 chars)
 //   - driverRating: number (optional, 1..5)
 //   - riderRating: number (optional, 1..5)
 //   - rating: number (optional, 1..5)
@@ -207,6 +209,7 @@ service cloud.firestore {
           'riderId', 'driverId', 'status', 'pickup', 'destination',
           'tierId', 'fareNgn', 'recommendedFareNgn', 'paymentMethod', 'riderName', 'riderPhone',
           'driverName', 'driverPhone', 'driverVehicle', 'driverPlate',
+          'driverSelfieB64', 'driverVehicleB64',
           'driverRating', 'riderRating', 'rating',
           'pickupLat', 'pickupLng', 'destLat', 'destLng',
           'distanceKm', 'etaMinutes', 'notes',
@@ -231,6 +234,8 @@ service cloud.firestore {
         (!('driverPhone' in data) || validString(data.driverPhone, 5, 30)) &&
         (!('driverVehicle' in data) || validString(data.driverVehicle, 1, 100)) &&
         (!('driverPlate' in data) || validString(data.driverPlate, 2, 30)) &&
+        (!('driverSelfieB64' in data) || validString(data.driverSelfieB64, 0, 300000)) &&
+        (!('driverVehicleB64' in data) || validString(data.driverVehicleB64, 0, 300000)) &&
         (!('driverRating' in data) || (data.driverRating is number && data.driverRating >= 1 && data.driverRating <= 5)) &&
         (!('riderRating' in data) || (data.riderRating is number && data.riderRating >= 1 && data.riderRating <= 5)) &&
         (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -1030,6 +1032,9 @@ class _KonectaShellState extends State<KonectaShell> {
   String _assignedDriverName = 'Musa Ibrahim';
   String _assignedDriverPhone = '+2348034821190';
   String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
+  String _assignedDriverPlate = 'ABJ-482-KW';
+  Uint8List? _assignedDriverSelfie;
+  Uint8List? _assignedDriverVehiclePhoto;
   LatLng? _userLatLng;
   AbujaPricingConfig _pricingConfig = const AbujaPricingConfig();
   StreamSubscription<AbujaPricingConfig>? _pricingSub;
@@ -1198,9 +1203,18 @@ class _KonectaShellState extends State<KonectaShell> {
           }
           final veh = ride.driverVehicle ?? '';
           final plate = ride.driverPlate ?? '';
+          if (plate.isNotEmpty) {
+            _assignedDriverPlate = plate;
+          }
           if (veh.isNotEmpty || plate.isNotEmpty) {
             _assignedDriverVehicle = [veh, plate].where((s) => s.isNotEmpty).join(' · ');
           }
+          _assignedDriverSelfie = (ride.driverSelfieB64 != null && ride.driverSelfieB64!.isNotEmpty)
+              ? base64Decode(ride.driverSelfieB64!)
+              : null;
+          _assignedDriverVehiclePhoto = (ride.driverVehicleB64 != null && ride.driverVehicleB64!.isNotEmpty)
+              ? base64Decode(ride.driverVehicleB64!)
+              : null;
         });
         _showToast('$_assignedDriverName accepted your ride');
       } else if (ride.status == 'cancelled') {
@@ -2459,10 +2473,15 @@ class _KonectaShellState extends State<KonectaShell> {
               children: [
                 Row(
                   children: [
-                    const CircleAvatar(
-                      radius: 26,
+                    CircleAvatar(
+                      radius: 28,
                       backgroundColor: KonectaColors.primarySoft,
-                      child: Icon(Icons.person_rounded, color: KonectaColors.primary, size: 28),
+                      backgroundImage: _assignedDriverSelfie != null
+                          ? MemoryImage(_assignedDriverSelfie!)
+                          : null,
+                      child: _assignedDriverSelfie == null
+                          ? const Icon(Icons.person_rounded, color: KonectaColors.primary, size: 28)
+                          : null,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -2491,14 +2510,36 @@ class _KonectaShellState extends State<KonectaShell> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
                           ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Driver accepted · On the way',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: KonectaColors.primary,
-                            ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: KonectaColors.primarySoft,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'Plate: $_assignedDriverPlate',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: KonectaColors.primaryDark,
+                                  ),
+                                ),
+                              ),
+                              const Text(
+                                'On the way',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: KonectaColors.primary,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -2520,6 +2561,18 @@ class _KonectaShellState extends State<KonectaShell> {
                     ),
                   ],
                 ),
+                if (_assignedDriverVehiclePhoto != null) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.memory(
+                      _assignedDriverVehiclePhoto!,
+                      height: 120,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Row(
                   children: [
