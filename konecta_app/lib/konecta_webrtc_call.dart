@@ -28,6 +28,8 @@ class KonectaVoiceCallSession {
   String? _rideId;
   String? _callId;
   bool _disposed = false;
+  bool _remoteDescriptionSet = false;
+  final List<RTCIceCandidate> _pendingRemoteCandidates = [];
 
   final _stateController = StreamController<String>.broadcast();
   Stream<String> get stateStream => _stateController.stream;
@@ -37,6 +39,7 @@ class KonectaVoiceCallSession {
       {'urls': 'stun:stun.l.google.com:19302'},
       {'urls': 'stun:stun1.l.google.com:19302'},
       {'urls': 'stun:stun2.l.google.com:19302'},
+      {'urls': 'stun:stun3.l.google.com:19302'},
       {
         'urls': [
           'turn:openrelay.metered.ca:80',
@@ -50,17 +53,72 @@ class KonectaVoiceCallSession {
     'sdpSemantics': 'unified-plan',
   };
 
+  CollectionReference<Map<String, dynamic>> _callsRef(String rideId) =>
+      FirebaseFirestore.instance
+          .collection('rides')
+          .doc(rideId)
+          .collection('calls');
+
   Future<bool> _ensureMicPermission() async {
     if (kIsWeb) return true;
     final status = await Permission.microphone.request();
     return status.isGranted;
   }
 
-  CollectionReference<Map<String, dynamic>> _callsRef(String rideId) =>
-      FirebaseFirestore.instance
-          .collection('rides')
-          .doc(rideId)
-          .collection('calls');
+  void _attachConnectionCallbacks(RTCPeerConnection pc) {
+    pc.onTrack = (RTCTrackEvent event) {
+      if (event.track.kind == 'audio') {
+        event.track.enabled = true;
+      }
+      for (final stream in event.streams) {
+        for (final track in stream.getAudioTracks()) {
+          track.enabled = true;
+        }
+      }
+    };
+
+    pc.onConnectionState = (RTCPeerConnectionState state) {
+      if (_disposed) return;
+      if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        _stateController.add('Connected');
+      } else if (state ==
+              RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
+          state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
+        _stateController.add('Ended');
+      }
+    };
+
+    pc.onIceConnectionState = (RTCIceConnectionState state) {
+      if (_disposed) return;
+      if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+          state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
+        _stateController.add('Connected');
+      } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
+        _stateController.add('Network blocked (ICE failed)');
+      }
+    };
+  }
+
+  Future<void> _flushPendingCandidates() async {
+    if (!_remoteDescriptionSet || _pc == null) return;
+    final queued = List<RTCIceCandidate>.from(_pendingRemoteCandidates);
+    _pendingRemoteCandidates.clear();
+    for (final c in queued) {
+      try {
+        await _pc!.addCandidate(c);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _addOrQueueCandidate(RTCIceCandidate candidate) async {
+    if (_remoteDescriptionSet && _pc != null) {
+      try {
+        await _pc!.addCandidate(candidate);
+      } catch (_) {}
+    } else {
+      _pendingRemoteCandidates.add(candidate);
+    }
+  }
 
   Future<void> startCall({
     required String rideId,
@@ -68,12 +126,14 @@ class KonectaVoiceCallSession {
   }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
-      _stateController.add('Connected (Demo)');
+      _stateController.add('Not signed in');
       return;
     }
 
     _rideId = rideId;
-    _stateController.add('Ringing…');
+    _remoteDescriptionSet = false;
+    _pendingRemoteCandidates.clear();
+    _stateController.add('Requesting mic…');
 
     try {
       final hasMic = await _ensureMicPermission();
@@ -81,35 +141,36 @@ class KonectaVoiceCallSession {
         if (!_disposed) _stateController.add('Mic permission denied');
         return;
       }
+
       _localStream = await navigator.mediaDevices.getUserMedia({
         'audio': true,
         'video': false,
       });
       _pc = await createPeerConnection(_iceConfig);
+      _attachConnectionCallbacks(_pc!);
+
       for (final track in _localStream!.getAudioTracks()) {
+        track.enabled = true;
         await _pc!.addTrack(track, _localStream!);
       }
 
       final callDoc = _callsRef(rideId).doc();
       _callId = callDoc.id;
 
+      final localIceQueue = <Map<String, dynamic>>[];
+      var callDocCreated = false;
+
       _pc!.onIceCandidate = (RTCIceCandidate candidate) {
         if (candidate.candidate == null || _disposed) return;
-        callDoc.collection('callerCandidates').add({
+        final payload = {
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
           'sdpMLineIndex': candidate.sdpMLineIndex,
-        });
-      };
-
-      _pc!.onConnectionState = (RTCPeerConnectionState state) {
-        if (_disposed) return;
-        if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-          _stateController.add('Connected');
-        } else if (state ==
-                RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
-            state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-          _stateController.add('Ended');
+        };
+        if (callDocCreated) {
+          callDoc.collection('callerCandidates').add(payload);
+        } else {
+          localIceQueue.add(payload);
         }
       };
 
@@ -127,8 +188,13 @@ class KonectaVoiceCallSession {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      callDocCreated = true;
+      for (final item in localIceQueue) {
+        await callDoc.collection('callerCandidates').add(item);
+      }
+      localIceQueue.clear();
+      if (!_disposed) _stateController.add('Ringing…');
 
-      var remoteSet = false;
       _callSub = callDoc.snapshots().listen((snap) async {
         final data = snap.data();
         if (data == null || _disposed) return;
@@ -138,24 +204,25 @@ class KonectaVoiceCallSession {
           return;
         }
         final answer = data['answer'] as Map<String, dynamic>?;
-        if (!remoteSet && answer != null) {
-          remoteSet = true;
+        if (!_remoteDescriptionSet && answer != null) {
           await _pc?.setRemoteDescription(
             RTCSessionDescription(
               answer['sdp'] as String?,
               answer['type'] as String?,
             ),
           );
-          _stateController.add('Connected');
+          _remoteDescriptionSet = true;
+          await _flushPendingCandidates();
+          if (!_disposed) _stateController.add('Connecting audio…');
         }
       });
 
-      _candSub = callDoc.collection('calleeCandidates').snapshots().listen((s) {
+      _candSub = callDoc.collection('calleeCandidates').snapshots().listen((s) async {
         for (final change in s.docChanges) {
           if (change.type == DocumentChangeType.added) {
             final d = change.doc.data();
             if (d == null) continue;
-            _pc?.addCandidate(
+            await _addOrQueueCandidate(
               RTCIceCandidate(
                 d['candidate'] as String?,
                 d['sdpMid'] as String?,
@@ -166,7 +233,9 @@ class KonectaVoiceCallSession {
         }
       });
     } catch (e) {
-      if (!_disposed) _stateController.add('Call failed: ${e.toString().split('\n').first}');
+      if (!_disposed) {
+        _stateController.add('Call failed: ${e.toString().split('\n').first}');
+      }
     }
   }
 
@@ -176,6 +245,8 @@ class KonectaVoiceCallSession {
   }) async {
     _rideId = rideId;
     _callId = callId;
+    _remoteDescriptionSet = false;
+    _pendingRemoteCandidates.clear();
     _stateController.add('Connecting…');
 
     try {
@@ -184,10 +255,14 @@ class KonectaVoiceCallSession {
         if (!_disposed) _stateController.add('Mic permission denied');
         return;
       }
+
       final callDoc = _callsRef(rideId).doc(callId);
       final snap = await callDoc.get();
       final data = snap.data();
-      if (data == null) return;
+      if (data == null) {
+        if (!_disposed) _stateController.add('Call ended');
+        return;
+      }
       final offer = data['offer'] as Map<String, dynamic>?;
       if (offer == null) return;
 
@@ -196,7 +271,10 @@ class KonectaVoiceCallSession {
         'video': false,
       });
       _pc = await createPeerConnection(_iceConfig);
+      _attachConnectionCallbacks(_pc!);
+
       for (final track in _localStream!.getAudioTracks()) {
+        track.enabled = true;
         await _pc!.addTrack(track, _localStream!);
       }
 
@@ -209,25 +287,16 @@ class KonectaVoiceCallSession {
         });
       };
 
-      _pc!.onConnectionState = (RTCPeerConnectionState state) {
-        if (_disposed) return;
-        if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-          _stateController.add('Connected');
-        } else if (state ==
-                RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
-            state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-          _stateController.add('Ended');
-        }
-      };
-
       await _pc!.setRemoteDescription(
         RTCSessionDescription(
           offer['sdp'] as String?,
           offer['type'] as String?,
         ),
       );
+      _remoteDescriptionSet = true;
+      await _flushPendingCandidates();
 
-      final answer = await _pc!.createAnswer();
+      final answer = await _pc!.createAnswer({'offerToReceiveAudio': true});
       await _pc!.setLocalDescription(answer);
 
       await callDoc.update({
@@ -246,12 +315,12 @@ class KonectaVoiceCallSession {
         }
       });
 
-      _candSub = callDoc.collection('callerCandidates').snapshots().listen((s) {
+      _candSub = callDoc.collection('callerCandidates').snapshots().listen((s) async {
         for (final change in s.docChanges) {
           if (change.type == DocumentChangeType.added) {
             final d = change.doc.data();
             if (d == null) continue;
-            _pc?.addCandidate(
+            await _addOrQueueCandidate(
               RTCIceCandidate(
                 d['candidate'] as String?,
                 d['sdpMid'] as String?,
@@ -261,8 +330,10 @@ class KonectaVoiceCallSession {
           }
         }
       });
-    } catch (_) {
-      if (!_disposed) _stateController.add('Mic unavailable');
+    } catch (e) {
+      if (!_disposed) {
+        _stateController.add('Call failed: ${e.toString().split('\n').first}');
+      }
     }
   }
 
@@ -335,7 +406,7 @@ class KonectaVoiceCallSession {
     }
     await _callSub?.cancel();
     await _candSub?.cancel();
-    for (final track in _localStream?.getTracks() ?? const <MediaStreamTrack>[]) {
+    for (final track in _localStream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
       await track.stop();
     }
     await _localStream?.dispose();
