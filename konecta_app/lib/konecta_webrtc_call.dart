@@ -65,6 +65,14 @@ class KonectaVoiceCallSession {
     return status.isGranted;
   }
 
+  void _markConnected() {
+    if (_disposed) return;
+    _stateController.add('Connected');
+    if (!kIsWeb) {
+      Helper.setSpeakerphoneOn(false).catchError((_) {});
+    }
+  }
+
   void _attachConnectionCallbacks(RTCPeerConnection pc) {
     pc.onTrack = (RTCTrackEvent event) {
       if (event.track.kind == 'audio') {
@@ -75,12 +83,20 @@ class KonectaVoiceCallSession {
           track.enabled = true;
         }
       }
+      _markConnected();
+    };
+
+    pc.onAddStream = (MediaStream stream) {
+      for (final track in stream.getAudioTracks()) {
+        track.enabled = true;
+      }
+      _markConnected();
     };
 
     pc.onConnectionState = (RTCPeerConnectionState state) {
       if (_disposed) return;
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
-        _stateController.add('Connected');
+        _markConnected();
       } else if (state ==
               RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
@@ -92,7 +108,7 @@ class KonectaVoiceCallSession {
       if (_disposed) return;
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
-        _stateController.add('Connected');
+        _markConnected();
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
         _stateController.add('Network blocked (ICE failed)');
       }
