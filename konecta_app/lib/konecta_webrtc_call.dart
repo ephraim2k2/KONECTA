@@ -96,6 +96,9 @@ class KonectaVoiceCallSession {
         onJoinChannelSuccess: (RtcConnection connection, int elapsed) {
           if (_disposed) return;
           diagnostics.value = 'Agora: joined channel · waiting for peer';
+          if (!kIsWeb) {
+            engine.setEnableSpeakerphone(_speakerOn).catchError((_) {});
+          }
         },
         onUserJoined: (RtcConnection connection, int remoteUid, int elapsed) {
           if (_disposed) return;
@@ -127,12 +130,13 @@ class KonectaVoiceCallSession {
     );
 
     await engine.enableAudio();
-    await engine.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
     if (!kIsWeb) {
-      await engine.setDefaultAudioRouteToSpeakerphone(true);
-      await engine.setEnableSpeakerphone(_speakerOn);
+      try {
+        await engine.setDefaultAudioRouteToSpeakerphone(_speakerOn);
+      } catch (_) {}
     }
 
+    diagnostics.value = 'Agora: joining voice channel…';
     await engine.joinChannel(
       token: token,
       channelId: channelId,
