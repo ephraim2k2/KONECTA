@@ -10,7 +10,7 @@ rules_version = '2';
 //   - uid: string (required, immutable, == uid, 1..128 chars)
 //   - name: string (required, 1..100 chars)
 //   - phone: string (required, 5..30 chars)
-//   - role: string (required, immutable, 'rider' | 'driver')
+//   - role: string (required, immutable, 'rider' | 'driver' | 'admin')
 //   - accountTier: string (required, 1..40 chars)
 //   - createdAt: timestamp (required, immutable)
 //   - updatedAt: timestamp (required)
@@ -98,7 +98,7 @@ rules_version = '2';
 //
 // Collection: pricing
 // Document ID: {cityId}
-// Read-only for authenticated clients; managed via Firebase Console / Admin SDK.
+// Read-only for authenticated clients; writable by Super Admin.
 //
 // ===============================================================
 
@@ -115,6 +115,14 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'ephraimogunlade2018@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
     }
 
     function hasRequiredFields(fields) {
@@ -170,7 +178,7 @@ service cloud.firestore {
         data.uid == uid &&
         validString(data.name, 1, 100) &&
         validString(data.phone, 5, 30) &&
-        data.role in ['rider', 'driver'] &&
+        (data.role in ['rider', 'driver'] || (isAdmin() && data.role == 'admin')) &&
         validString(data.accountTier, 1, 40) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp &&
@@ -350,9 +358,9 @@ service cloud.firestore {
     // Collection Rules
     // ===============================================================
 
-    // 1. Users collection: private to the owning user
+    // 1. Users collection: private to the owning user or Super Admin
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid) && isValidUser(request.resource.data, uid);
       allow update: if isOwner(uid) &&
                        isValidUser(request.resource.data, uid) &&
@@ -360,23 +368,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 2. Drivers collection: readable by any authenticated user, writable only by owning driver
+    // 2. Drivers collection: readable by any authenticated user, writable by owning driver or Super Admin
     match /drivers/{uid} {
       allow read: if isAuthenticated();
       allow create: if isOwner(uid) && isValidDriver(request.resource.data, uid);
-      allow update: if isOwner(uid) &&
+      allow update: if (isAdmin() || isOwner(uid)) &&
                        isValidDriver(request.resource.data, uid) &&
                        areImmutableFieldsUnchanged(['uid', 'createdAt']);
       allow delete: if false;
     }
 
-    // 3. Rides collection: lifecycle managed by rider, accepting driver, and assigned driver
+    // 3. Rides collection: lifecycle managed by rider, accepting driver, assigned driver, or Super Admin
     match /rides/{rideId} {
-      allow read: if isAuthenticated() && (
+      allow read: if isAdmin() || (isAuthenticated() && (
         resource.data.riderId == request.auth.uid ||
         resource.data.driverId == request.auth.uid ||
         resource.data.status == 'requested'
-      );
+      ));
 
       allow create: if isAuthenticated() &&
                        isValidRide(request.resource.data) &&
@@ -386,6 +394,7 @@ service cloud.firestore {
 
       allow update: if isAuthenticated() &&
                        isValidRide(request.resource.data) && (
+                         isAdmin() ||
                          isValidRiderUpdate() ||
                          isValidDriverAccept() ||
                          isValidAssignedDriverUpdate()
@@ -432,10 +441,10 @@ service cloud.firestore {
       }
     }
 
-    // 6. Pricing collection: read-only for authenticated users (managed via Console / Admin SDK)
+    // 6. Pricing collection: read-only for authenticated users, writable by Super Admin
     match /pricing/{cityId} {
       allow read: if isAuthenticated();
-      allow write: if false;
+      allow write: if isAdmin();
     }
 
     // Default deny everything else

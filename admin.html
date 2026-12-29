@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KONECTA · Super Admin Dashboard</title>
+  <style>
+    :root {
+      --primary: #0F6E4C;
+      --primary-dark: #083D2A;
+      --primary-soft: #E3F3EC;
+      --bg: #F3F6F4;
+      --surface: #FFFFFF;
+      --border: #DCE5E0;
+      --text: #101D17;
+      --muted: #5D7268;
+      --danger: #D92626;
+      --danger-soft: #FEF2F2;
+      --warn: #B45309;
+      --warn-soft: #FEF3C7;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: var(--primary-dark);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.3px;
+    }
+    .brand-badge {
+      background: rgba(255, 255, 255, 0.14);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    .auth-card {
+      max-width: 420px;
+      margin: 48px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(16, 29, 23, 0.06);
+    }
+    .auth-card h1 { margin: 0 0 6px; font-size: 22px; }
+    .auth-card p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+
+    label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: var(--surface);
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+    input:focus, select:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 13.5px;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 900; margin-top: 4px; color: var(--primary-dark); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .panel-head h2 { margin: 0; font-size: 17px; }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 72vh);
+      container-type: inline-size;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+    caption {
+      text-align: left;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--bg);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--surface);
+      z-index: 1;
+      font-weight: 700;
+    }
+
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tr {
+        margin-block-end: 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 8px;
+      }
+      tbody th {
+        position: static;
+        background: var(--primary-soft);
+        border-radius: 8px;
+        margin-bottom: 6px;
+      }
+      td { white-space: normal; border-bottom: 0; padding: 4px 8px; }
+      td::before {
+        content: attr(data-label) ": ";
+        font-weight: 700;
+        color: var(--muted);
+      }
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .pill.danger { background: var(--danger-soft); color: var(--danger); }
+    .pill.muted { background: var(--bg); color: var(--muted); }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tier-box {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      background: var(--bg);
+    }
+    .tier-box h3 { margin: 0 0 10px; font-size: 14.5px; }
+    .status-msg { font-size: 13px; margin-top: 8px; color: var(--primary); font-weight: 600; }
+    .error-msg { font-size: 13px; margin-top: 8px; color: var(--danger); font-weight: 600; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>KONECTA</span>
+      <span class="brand-badge">SUPER ADMIN</span>
+      <span class="brand-badge">Abuja · Kaduna · Nasarawa</span>
+    </div>
+    <div id="adminUserBar" class="hidden" style="display:flex;align-items:center;gap:10px;">
+      <span id="adminEmailLabel" style="font-size:13px;opacity:0.9;"></span>
+      <button id="signOutBtn" class="btn-outline btn-sm" type="button">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Gate -->
+    <section id="authSection" class="auth-card">
+      <h1>Super Admin Sign In</h1>
+      <p>Sign in with your authorized KONECTA admin account (<code>ephraimogunlade2018@gmail.com</code>).</p>
+      <form id="loginForm">
+        <label for="emailInput">Admin Email</label>
+        <input id="emailInput" type="email" value="ephraimogunlade2018@gmail.com" required autocomplete="email" />
+        <label for="passwordInput">Password</label>
+        <input id="passwordInput" type="password" placeholder="Enter password" required autocomplete="current-password" />
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary" style="flex:1;" type="submit">Sign In</button>
+          <button id="registerAdminBtn" class="btn-outline" type="button">First-Time Setup</button>
+        </div>
+        <div id="authFeedback" class="error-msg" role="alert"></div>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboardSection" class="hidden">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Total Rides</div>
+          <div id="kpiTotalRides" class="kpi-val">0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Active Rides Now</div>
+          <div id="kpiActiveRides" class="kpi-val">0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Completed Revenue</div>
+          <div id="kpiRevenue" class="kpi-val">₦0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Online Drivers</div>
+          <div id="kpiOnlineDrivers" class="kpi-val">0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Registered Users</div>
+          <div id="kpiUsers" class="kpi-val">0</div>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="ridesPanel" type="button">Live Rides</button>
+        <button class="tab-btn" data-tab="driversPanel" type="button">Drivers</button>
+        <button class="tab-btn" data-tab="pricingPanel" type="button">Fare Pricing</button>
+        <button class="tab-btn" data-tab="usersPanel" type="button">Users</button>
+      </div>
+
+      <!-- Rides Panel -->
+      <section id="ridesPanel" class="panel">
+        <div class="panel-head">
+          <h2>Live Rides Dispatch</h2>
+          <select id="rideStatusFilter" style="width:auto;margin:0;" aria-label="Filter rides by status">
+            <option value="all">All Statuses</option>
+            <option value="requested">Requested</option>
+            <option value="accepted">Accepted</option>
+            <option value="arriving">Arriving</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="ridesCaption" class="table-wrapper">
+          <table>
+            <caption id="ridesCaption">Real-time rides across Abuja, Kaduna &amp; Nasarawa</caption>
+            <thead>
+              <tr>
+                <th>Ride ID</th>
+                <th>Status</th>
+                <th>Rider</th>
+                <th>Driver</th>
+                <th>Route</th>
+                <th>Rec. / Offer</th>
+                <th>Distance</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ridesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Drivers Panel -->
+      <section id="driversPanel" class="panel hidden">
+        <div class="panel-head">
+          <h2>Driver Partners</h2>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="driversCaption" class="table-wrapper">
+          <table>
+            <caption id="driversCaption">Live driver online status, vehicles, and verification</caption>
+            <thead>
+              <tr>
+                <th>Driver</th>
+                <th>Status</th>
+                <th>Verified</th>
+                <th>Vehicle &amp; Plate</th>
+                <th>Phone</th>
+                <th>GPS</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="driversTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Pricing Panel -->
+      <section id="pricingPanel" class="panel hidden">
+        <div class="panel-head">
+          <h2>Remote Fare Pricing (<code>pricing/abuja</code>)</h2>
+        </div>
+        <form id="pricingForm">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
+            <div>
+              <label for="minFareInput">Minimum Fare (₦)</label>
+              <input id="minFareInput" type="number" min="200" step="100" value="1000" required />
+            </div>
+            <div>
+              <label for="surgeInput">Surge Multiplier</label>
+              <input id="surgeInput" type="number" min="0.5" max="5" step="0.1" value="1.0" required />
+            </div>
+          </div>
+          <div class="pricing-grid">
+            <div class="tier-box">
+              <h3>Economy</h3>
+              <label for="ecoBase">Base Fare (₦)</label>
+              <input id="ecoBase" type="number" value="1400" required />
+              <label for="ecoKm">Per Km (₦)</label>
+              <input id="ecoKm" type="number" value="300" required />
+            </div>
+            <div class="tier-box">
+              <h3>Premium (Comfort)</h3>
+              <label for="comfBase">Base Fare (₦)</label>
+              <input id="comfBase" type="number" value="2200" required />
+              <label for="comfKm">Per Km (₦)</label>
+              <input id="comfKm" type="number" value="450" required />
+            </div>
+            <div class="tier-box">
+              <h3>Luxury SUV</h3>
+              <label for="suvBase">Base Fare (₦)</label>
+              <input id="suvBase" type="number" value="4200" required />
+              <label for="suvKm">Per Km (₦)</label>
+              <input id="suvKm" type="number" value="800" required />
+            </div>
+            <div class="tier-box">
+              <h3>Quick Drop (Bike)</h3>
+              <label for="bikeBase">Base Fare (₦)</label>
+              <input id="bikeBase" type="number" value="700" required />
+              <label for="bikeKm">Per Km (₦)</label>
+              <input id="bikeKm" type="number" value="180" required />
+            </div>
+          </div>
+          <button class="btn-primary" type="submit">Save Live Pricing to App</button>
+          <div id="pricingStatus" class="status-msg"></div>
+        </form>
+      </section>
+
+      <!-- Users Panel -->
+      <section id="usersPanel" class="panel hidden">
+        <div class="panel-head">
+          <h2>Registered Users</h2>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="usersCaption" class="table-wrapper">
+          <table>
+            <caption id="usersCaption">Rider and driver accounts</caption>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Phone</th>
+                <th>Tier</th>
+                <th>UID</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+    } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      onSnapshot,
+      updateDoc,
+      setDoc,
+      serverTimestamp,
+    } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyBK9cWZrHAhA5Wd1rN8HTxVjkoeNZbkRRg',
+      authDomain: 'konecta-abuja-app.firebaseapp.com',
+      projectId: 'konecta-abuja-app',
+      storageBucket: 'konecta-abuja-app.firebasestorage.app',
+      messagingSenderId: '433126968833',
+      appId: '1:433126968833:web:25f941096eb83b405e7a00',
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const authSection = document.getElementById('authSection');
+    const dashboardSection = document.getElementById('dashboardSection');
+    const adminUserBar = document.getElementById('adminUserBar');
+    const adminEmailLabel = document.getElementById('adminEmailLabel');
+    const authFeedback = document.getElementById('authFeedback');
+
+    let unsubscribers = [];
+    let allRides = [];
+
+    const ngn = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
+
+    function cell(label, text) {
+      const td = document.createElement('td');
+      td.dataset.label = label;
+      td.textContent = text;
+      return td;
+    }
+
+    function pillClass(status) {
+      if (status === 'completed' || status === 'accepted') return 'pill';
+      if (status === 'requested' || status === 'arriving' || status === 'in_progress') return 'pill warn';
+      if (status === 'cancelled') return 'pill danger';
+      return 'pill muted';
+    }
+
+    function renderRides() {
+      const filter = document.getElementById('rideStatusFilter').value;
+      const tbody = document.getElementById('ridesTbody');
+      tbody.replaceChildren();
+      const rows = allRides
+        .filter((r) => filter === 'all' || r.status === filter)
+        .sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.textContent = r.id.slice(0, 8);
+        tr.appendChild(th);
+
+        const statusTd = document.createElement('td');
+        statusTd.dataset.label = 'Status';
+        const badge = document.createElement('span');
+        badge.className = pillClass(r.status);
+        badge.textContent = r.status;
+        statusTd.appendChild(badge);
+        tr.appendChild(statusTd);
+
+        tr.appendChild(cell('Rider', `${r.riderName || 'Rider'} (${r.riderPhone || ''})`));
+        tr.appendChild(cell('Driver', r.driverName ? `${r.driverName} · ${r.driverPlate || ''}` : 'Unassigned'));
+        tr.appendChild(cell('Route', `${r.pickup || ''} → ${r.destination || ''}`));
+        tr.appendChild(cell('Rec. / Offer', `${ngn(r.recommendedFareNgn || r.fareNgn)} / ${ngn(r.fareNgn)}`));
+        tr.appendChild(cell('Distance', r.distanceKm ? `${r.distanceKm} km` : '—'));
+
+        const actTd = document.createElement('td');
+        actTd.dataset.label = 'Actions';
+        if (['requested', 'accepted', 'arriving', 'in_progress'].includes(r.status)) {
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn-danger btn-sm';
+          cancelBtn.textContent = 'Cancel';
+          cancelBtn.onclick = () => updateDoc(doc(db, 'rides', r.id), {
+            status: 'cancelled',
+            updatedAt: serverTimestamp(),
+          });
+          actTd.appendChild(cancelBtn);
+        } else {
+          actTd.textContent = '—';
+        }
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      }
+    }
+
+    function startListeners() {
+      stopListeners();
+
+      unsubscribers.push(
+        onSnapshot(collection(db, 'rides'), (snap) => {
+          allRides = snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              ...data,
+              createdMs: data.createdAt?.toMillis ? data.createdAt.toMillis() : 0,
+            };
+          });
+          document.getElementById('kpiTotalRides').textContent = String(allRides.length);
+          const activeCount = allRides.filter((r) =>
+            ['requested', 'accepted', 'arriving', 'in_progress'].includes(r.status),
+          ).length;
+          document.getElementById('kpiActiveRides').textContent = String(activeCount);
+          const rev = allRides
+            .filter((r) => r.status === 'completed')
+            .reduce((acc, r) => acc + (Number(r.fareNgn) || 0), 0);
+          document.getElementById('kpiRevenue').textContent = ngn(rev);
+          renderRides();
+        }),
+      );
+
+      unsubscribers.push(
+        onSnapshot(collection(db, 'drivers'), (snap) => {
+          const drivers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          document.getElementById('kpiOnlineDrivers').textContent = String(
+            drivers.filter((d) => d.online === true).length,
+          );
+          const tbody = document.getElementById('driversTbody');
+          tbody.replaceChildren();
+          for (const d of drivers) {
+            const tr = document.createElement('tr');
+            const th = document.createElement('th');
+            th.textContent = d.name || 'Driver';
+            tr.appendChild(th);
+
+            const stTd = document.createElement('td');
+            stTd.dataset.label = 'Status';
+            const stPill = document.createElement('span');
+            stPill.className = d.online ? 'pill' : 'pill muted';
+            stPill.textContent = d.online ? 'Online' : 'Offline';
+            stTd.appendChild(stPill);
+            tr.appendChild(stTd);
+
+            tr.appendChild(cell('Verified', d.verified ? 'Verified' : 'Pending'));
+            tr.appendChild(cell('Vehicle & Plate', `${d.vehicle || ''} · ${d.plate || ''}`));
+            tr.appendChild(cell('Phone', d.phone || '—'));
+            tr.appendChild(
+              cell('GPS', d.lat && d.lng ? `${Number(d.lat).toFixed(4)}, ${Number(d.lng).toFixed(4)}` : '—'),
+            );
+
+            const actTd = document.createElement('td');
+            actTd.dataset.label = 'Actions';
+            const verifyBtn = document.createElement('button');
+            verifyBtn.type = 'button';
+            verifyBtn.className = 'btn-outline btn-sm';
+            verifyBtn.textContent = d.verified ? 'Unverify' : 'Verify';
+            verifyBtn.onclick = () => updateDoc(doc(db, 'drivers', d.id), {
+              verified: !d.verified,
+              updatedAt: serverTimestamp(),
+            });
+            actTd.appendChild(verifyBtn);
+            tr.appendChild(actTd);
+            tbody.appendChild(tr);
+          }
+        }),
+      );
+
+      unsubscribers.push(
+        onSnapshot(collection(db, 'users'), (snap) => {
+          document.getElementById('kpiUsers').textContent = String(snap.size);
+          const tbody = document.getElementById('usersTbody');
+          tbody.replaceChildren();
+          for (const docSnap of snap.docs) {
+            const u = docSnap.data();
+            const tr = document.createElement('tr');
+            const th = document.createElement('th');
+            th.textContent = u.name || 'User';
+            tr.appendChild(th);
+            tr.appendChild(cell('Role', u.role || 'rider'));
+            tr.appendChild(cell('Phone', u.phone || '—'));
+            tr.appendChild(cell('Tier', u.accountTier || 'Personal'));
+            tr.appendChild(cell('UID', docSnap.id));
+            tbody.appendChild(tr);
+          }
+        }),
+      );
+
+      unsubscribers.push(
+        onSnapshot(doc(db, 'pricing', 'abuja'), (snap) => {
+          if (!snap.exists()) return;
+          const d = snap.data();
+          document.getElementById('minFareInput').value = d.minFare ?? 1000;
+          document.getElementById('surgeInput').value = d.surgeMultiplier ?? 1.0;
+          if (d.tiers?.economy) {
+            document.getElementById('ecoBase').value = d.tiers.economy.baseFare ?? 1400;
+            document.getElementById('ecoKm').value = d.tiers.economy.perKm ?? 300;
+          }
+          if (d.tiers?.comfort) {
+            document.getElementById('comfBase').value = d.tiers.comfort.baseFare ?? 2200;
+            document.getElementById('comfKm').value = d.tiers.comfort.perKm ?? 450;
+          }
+          if (d.tiers?.suv) {
+            document.getElementById('suvBase').value = d.tiers.suv.baseFare ?? 4200;
+            document.getElementById('suvKm').value = d.tiers.suv.perKm ?? 800;
+          }
+          if (d.tiers?.bike) {
+            document.getElementById('bikeBase').value = d.tiers.bike.baseFare ?? 700;
+            document.getElementById('bikeKm').value = d.tiers.bike.perKm ?? 180;
+          }
+        }),
+      );
+    }
+
+    function stopListeners() {
+      for (const unsub of unsubscribers) unsub();
+      unsubscribers = [];
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user && !user.isAnonymous) {
+        authSection.classList.add('hidden');
+        dashboardSection.classList.remove('hidden');
+        adminUserBar.classList.remove('hidden');
+        adminEmailLabel.textContent = user.email || '';
+        startListeners();
+      } else {
+        stopListeners();
+        authSection.classList.remove('hidden');
+        dashboardSection.classList.add('hidden');
+        adminUserBar.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authFeedback.textContent = '';
+      const email = document.getElementById('emailInput').value.trim();
+      const pass = document.getElementById('passwordInput').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        authFeedback.textContent = err.message || 'Sign-in failed.';
+      }
+    });
+
+    document.getElementById('registerAdminBtn').addEventListener('click', async () => {
+      authFeedback.textContent = '';
+      const email = document.getElementById('emailInput').value.trim();
+      const pass = document.getElementById('passwordInput').value;
+      if (!pass || pass.length < 6) {
+        authFeedback.textContent = 'Enter a password (at least 6 characters) first.';
+        return;
+      }
+      try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        authFeedback.textContent = err.message || 'Could not create admin account.';
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', () => signOut(auth));
+    document.getElementById('rideStatusFilter').addEventListener('change', renderRides);
+
+    for (const btn of document.querySelectorAll('.tab-btn')) {
+      btn.addEventListener('click', () => {
+        for (const b of document.querySelectorAll('.tab-btn')) b.classList.remove('active');
+        btn.classList.add('active');
+        for (const p of ['ridesPanel', 'driversPanel', 'pricingPanel', 'usersPanel']) {
+          document.getElementById(p).classList.toggle('hidden', p !== btn.dataset.tab);
+        }
+      });
+    }
+
+    document.getElementById('pricingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('pricingStatus');
+      statusEl.textContent = 'Saving…';
+      try {
+        await setDoc(doc(db, 'pricing', 'abuja'), {
+          minFare: Number(document.getElementById('minFareInput').value),
+          surgeMultiplier: Number(document.getElementById('surgeInput').value),
+          tiers: {
+            economy: {
+              baseFare: Number(document.getElementById('ecoBase').value),
+              perKm: Number(document.getElementById('ecoKm').value),
+            },
+            comfort: {
+              baseFare: Number(document.getElementById('comfBase').value),
+              perKm: Number(document.getElementById('comfKm').value),
+            },
+            suv: {
+              baseFare: Number(document.getElementById('suvBase').value),
+              perKm: Number(document.getElementById('suvKm').value),
+            },
+            bike: {
+              baseFare: Number(document.getElementById('bikeBase').value),
+              perKm: Number(document.getElementById('bikeKm').value),
+            },
+          },
+          updatedAt: serverTimestamp(),
+        });
+        statusEl.textContent = 'Saved! Mobile apps will use the new prices immediately.';
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
+      }
+    });
+  </script>
+</body>
+</html>
