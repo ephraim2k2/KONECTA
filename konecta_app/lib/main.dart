@@ -1033,6 +1033,8 @@ class _KonectaShellState extends State<KonectaShell> {
   String _assignedDriverPhone = '+2348034821190';
   String _assignedDriverVehicle = 'White Toyota Camry · ABJ-482-KW';
   String _assignedDriverPlate = 'ABJ-482-KW';
+  String? _assignedDriverId;
+  String _assignedRideStatus = 'requested';
   Uint8List? _assignedDriverSelfie;
   Uint8List? _assignedDriverVehiclePhoto;
   LatLng? _userLatLng;
@@ -1139,6 +1141,33 @@ class _KonectaShellState extends State<KonectaShell> {
     return _pricingConfig.calculateFare(_selectedTierId, _estimateDistanceKm());
   }
 
+  String _driverEtaLabel() {
+    if (_assignedRideStatus == 'arriving') {
+      return 'Driver has arrived at pickup';
+    }
+    if (_assignedRideStatus == 'in_progress') {
+      return 'Trip in progress';
+    }
+    final driverId = _assignedDriverId;
+    if (driverId != null) {
+      for (final d in _onlineDrivers) {
+        if (d.uid == driverId) {
+          final pickup = _userLatLng ?? const LatLng(9.0765, 7.4892);
+          final meters = Geolocator.distanceBetween(
+            pickup.latitude,
+            pickup.longitude,
+            d.lat,
+            d.lng,
+          );
+          final roadKm = (meters / 1000.0) * 1.25;
+          final etaMins = ((roadKm / 32.0) * 60).round().clamp(1, 120);
+          return 'ETA: ~$etaMins min${etaMins == 1 ? '' : 's'} · ${roadKm.toStringAsFixed(1)} km';
+        }
+      }
+    }
+    return 'Calculating driver ETA…';
+  }
+
   int _currentOfferFare() {
     final base = _recommendedFare() + _fareOffset;
     return base < 1000 ? 1000 : base;
@@ -1192,9 +1221,14 @@ class _KonectaShellState extends State<KonectaShell> {
     });
     _rideSub = KonectaBackend.instance.streamRide(rideId).listen((ride) {
       if (!mounted || ride == null) return;
-      if (ride.status == 'accepted' && !_driverAccepted) {
+      if (ride.status == 'accepted' ||
+          ride.status == 'arriving' ||
+          ride.status == 'in_progress') {
+        final justAccepted = !_driverAccepted;
         setState(() {
           _driverAccepted = true;
+          _assignedRideStatus = ride.status;
+          _assignedDriverId = ride.driverId;
           if ((ride.driverName ?? '').isNotEmpty) {
             _assignedDriverName = ride.driverName!;
           }
@@ -1216,11 +1250,25 @@ class _KonectaShellState extends State<KonectaShell> {
               ? base64Decode(ride.driverVehicleB64!)
               : null;
         });
-        _showToast('$_assignedDriverName accepted your ride');
+        if (justAccepted) {
+          _showToast('$_assignedDriverName accepted your ride');
+        }
+      } else if (ride.status == 'completed') {
+        setState(() {
+          _locatingDriver = false;
+          _driverAccepted = false;
+          _activeRideId = null;
+          _assignedDriverId = null;
+          _assignedRideStatus = 'requested';
+        });
+        _showToast('Trip completed! Thank you for riding with KONECTA.');
       } else if (ride.status == 'cancelled') {
         setState(() {
           _locatingDriver = false;
           _driverAccepted = false;
+          _activeRideId = null;
+          _assignedDriverId = null;
+          _assignedRideStatus = 'requested';
         });
       }
     });
@@ -2162,6 +2210,7 @@ class _KonectaShellState extends State<KonectaShell> {
               : _destController.text,
           locating: _locatingDriver,
           driverAccepted: _driverAccepted,
+          etaLabel: _driverAccepted ? _driverEtaLabel() : null,
           userPoint: _userLatLng,
           onlineDrivers: _onlineDrivers,
           onSelectDestination: (district) {
@@ -2531,9 +2580,9 @@ class _KonectaShellState extends State<KonectaShell> {
                                   ),
                                 ),
                               ),
-                              const Text(
-                                'On the way',
-                                style: TextStyle(
+                              Text(
+                                _driverEtaLabel(),
+                                style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: KonectaColors.primary,
@@ -2632,6 +2681,7 @@ class _KonectaShellState extends State<KonectaShell> {
               : _destController.text,
           locating: _locatingDriver,
           driverAccepted: _driverAccepted,
+          etaLabel: _driverAccepted ? _driverEtaLabel() : null,
           userPoint: _userLatLng,
           onlineDrivers: _onlineDrivers,
           onSelectDestination: (district) {
@@ -3531,6 +3581,7 @@ class _AbujaMapView extends StatefulWidget {
     required this.destinationLabel,
     required this.locating,
     required this.driverAccepted,
+    this.etaLabel,
     this.userPoint,
     this.onlineDrivers = const [],
     required this.onSelectDestination,
@@ -3541,6 +3592,7 @@ class _AbujaMapView extends StatefulWidget {
   final String destinationLabel;
   final bool locating;
   final bool driverAccepted;
+  final String? etaLabel;
   final LatLng? userPoint;
   final List<OnlineDriverLocation> onlineDrivers;
   final ValueChanged<String> onSelectDestination;
@@ -3584,7 +3636,7 @@ class _AbujaMapViewState extends State<_AbujaMapView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final destPoint = _destPoint();
     final statusText = widget.driverAccepted
-        ? 'Driver assigned · On the way'
+        ? (widget.etaLabel ?? 'Driver assigned · On the way')
         : widget.locating
             ? 'Searching for online drivers…'
             : widget.onlineDrivers.isEmpty

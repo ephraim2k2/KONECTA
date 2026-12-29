@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
@@ -551,6 +552,7 @@ class _DriverShellState extends State<DriverShell> {
   StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
   String? _shownIncomingCallId;
   LatLng? _driverLatLng;
+  StreamSubscription<Position>? _positionSub;
   int _tripStage = 0;
   int _todayEarnings = 14200;
   final List<DriverCompletedTrip> _history = [
@@ -606,6 +608,28 @@ class _DriverShellState extends State<DriverShell> {
       lat: pos.latitude,
       lng: pos.longitude,
     );
+    await _positionSub?.cancel();
+    _positionSub = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 25,
+      ),
+    ).listen((p) {
+      if (!mounted) return;
+      setState(() => _driverLatLng = LatLng(p.latitude, p.longitude));
+      if (_isOnline) {
+        KonectaBackend.instance.upsertDriverProfile(
+          name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
+          phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
+          vehicle: _vehicleCtrl.text.trim().isEmpty ? widget.profile.vehicle : _vehicleCtrl.text.trim(),
+          plate: _plateCtrl.text.trim().isEmpty ? widget.profile.plate : _plateCtrl.text.trim(),
+          tier: 'comfort',
+          online: true,
+          lat: p.latitude,
+          lng: p.longitude,
+        );
+      }
+    });
   }
 
   Future<void> _syncDriverOnlineState() async {
@@ -646,6 +670,7 @@ class _DriverShellState extends State<DriverShell> {
   void dispose() {
     _requestsSub?.cancel();
     _incomingCallSub?.cancel();
+    _positionSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _vehicleCtrl.dispose();
@@ -1441,8 +1466,18 @@ class _DriverShellState extends State<DriverShell> {
           FilledButton(
             onPressed: () {
               if (_tripStage < 2) {
-                setState(() => _tripStage++);
+                final nextStage = _tripStage + 1;
+                setState(() => _tripStage = nextStage);
+                if (_activeRideDocId != null) {
+                  KonectaBackend.instance.updateRideStatus(
+                    _activeRideDocId!,
+                    nextStage == 1 ? 'arriving' : 'in_progress',
+                  );
+                }
               } else {
+                if (_activeRideDocId != null) {
+                  KonectaBackend.instance.updateRideStatus(_activeRideDocId!, 'completed');
+                }
                 setState(() {
                   _todayEarnings += trip.fareNgn;
                   _history.insert(
@@ -1456,6 +1491,7 @@ class _DriverShellState extends State<DriverShell> {
                     ),
                   );
                   _activeTrip = null;
+                  _activeRideDocId = null;
                   _tripStage = 0;
                 });
                 _toast('Trip completed! Earned ${_formatDriverNgn(trip.fareNgn)}');
@@ -1465,8 +1501,12 @@ class _DriverShellState extends State<DriverShell> {
           ),
           TextButton(
             onPressed: () {
+              if (_activeRideDocId != null) {
+                KonectaBackend.instance.updateRideStatus(_activeRideDocId!, 'cancelled');
+              }
               setState(() {
                 _activeTrip = null;
+                _activeRideDocId = null;
                 _tripStage = 0;
               });
               _toast('Trip cancelled');
