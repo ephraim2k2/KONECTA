@@ -978,9 +978,7 @@ class _DriverShellState extends State<DriverShell> {
 
   void _listenForPassengerCall(String rideId, DriverRideRequest trip) {
     _incomingCallSub?.cancel();
-    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).handleError((Object e) {
-      if (mounted) _toast('Incoming call listener error: ${e.toString().split('\n').first}');
-    }).listen((call) {
+    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).handleError((Object _) {}).listen((call) {
       if (!mounted || call == null || call.callId == _shownIncomingCallId) return;
       _shownIncomingCallId = call.callId;
       showDialog<void>(
@@ -2304,15 +2302,22 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                   color: Colors.white12,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
-                  'KONECTA Masked Driver Call',
-                  style: TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w700),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline_rounded, size: 13, color: Colors.white70),
+                    SizedBox(width: 6),
+                    Text(
+                      'KONECTA Voice Call',
+                      style: TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w700),
+                    ),
+                  ],
                 ),
               ),
               Column(
                 children: [
                   const CircleAvatar(
-                    radius: 44,
+                    radius: 46,
                     backgroundColor: Colors.white12,
                     child: Icon(Icons.person_rounded, size: 46, color: Colors.white),
                   ),
@@ -2323,19 +2328,10 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(widget.pickupInfo, style: const TextStyle(fontSize: 13.5, color: Colors.white70)),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     _status(),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF86EFAC)),
-                  ),
-                  const SizedBox(height: 8),
-                  ValueListenableBuilder<String>(
-                    valueListenable: _callSession.diagnostics,
-                    builder: (context, value, _) => Text(
-                      value,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: Colors.white54),
-                    ),
                   ),
                 ],
               ),
@@ -2344,38 +2340,56 @@ class _PassengerCallScreenState extends State<_PassengerCallScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: _muted ? Colors.white : Colors.white12,
-                          foregroundColor: _muted ? DriverPalette.primaryDark : Colors.white,
-                          minimumSize: const Size(56, 56),
-                        ),
-                        onPressed: () {
-                          setState(() => _muted = !_muted);
-                          _callSession.setMuted(_muted);
-                        },
-                        icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
+                      Column(
+                        children: [
+                          IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: _muted ? Colors.white : Colors.white12,
+                              foregroundColor: _muted ? DriverPalette.primaryDark : Colors.white,
+                              minimumSize: const Size(56, 56),
+                            ),
+                            onPressed: () {
+                              setState(() => _muted = !_muted);
+                              _callSession.setMuted(_muted);
+                            },
+                            icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('Mute', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
                       ),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: _speaker ? Colors.white : Colors.white12,
-                          foregroundColor: _speaker ? DriverPalette.primaryDark : Colors.white,
-                          minimumSize: const Size(56, 56),
-                        ),
-                        onPressed: () {
-                          setState(() => _speaker = !_speaker);
-                          _callSession.setSpeaker(_speaker);
-                        },
-                        icon: const Icon(Icons.volume_up_rounded),
+                      Column(
+                        children: [
+                          IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: _speaker ? Colors.white : Colors.white12,
+                              foregroundColor: _speaker ? DriverPalette.primaryDark : Colors.white,
+                              minimumSize: const Size(56, 56),
+                            ),
+                            onPressed: () {
+                              setState(() => _speaker = !_speaker);
+                              _callSession.setSpeaker(_speaker);
+                            },
+                            icon: const Icon(Icons.volume_up_rounded),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('Speaker', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
                       ),
-                      IconButton.filled(
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white12,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(56, 56),
-                        ),
-                        onPressed: widget.onOpenMessage,
-                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                      Column(
+                        children: [
+                          IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white12,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(56, 56),
+                            ),
+                            onPressed: widget.onOpenMessage,
+                            icon: const Icon(Icons.chat_bubble_outline_rounded),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text('Message', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
                       ),
                     ],
                   ),

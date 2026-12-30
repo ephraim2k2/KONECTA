@@ -1280,9 +1280,7 @@ class _KonectaShellState extends State<KonectaShell> {
     _activeRideId = rideId;
     await _rideSub?.cancel();
     await _incomingCallSub?.cancel();
-    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).handleError((Object e) {
-      if (mounted) _showToast('Incoming call listener error: ${e.toString().split('\n').first}');
-    }).listen((call) {
+    _incomingCallSub = KonectaVoiceCallSession.streamIncomingCall(rideId).handleError((Object _) {}).listen((call) {
       if (!mounted || call == null || call.callId == _shownIncomingCallId) return;
       _shownIncomingCallId = call.callId;
       _showIncomingDriverCallDialog(call);
@@ -1935,6 +1933,7 @@ class _KonectaShellState extends State<KonectaShell> {
                   builder: (_) => _DriverCallScreen(
                     driverName: _assignedDriverName,
                     vehicleInfo: _assignedDriverVehicle,
+                    driverPhoto: _assignedDriverSelfie,
                     rideId: call.rideId,
                     incomingCallId: call.callId,
                     onOpenMessage: () {
@@ -1996,6 +1995,7 @@ class _KonectaShellState extends State<KonectaShell> {
                       builder: (_) => _DriverCallScreen(
                         driverName: _assignedDriverName,
                         vehicleInfo: _assignedDriverVehicle,
+                        driverPhoto: _assignedDriverSelfie,
                         rideId: _activeRideId,
                         onOpenMessage: () {
                           Navigator.pop(context);
@@ -4139,6 +4139,7 @@ class _DriverCallScreen extends StatefulWidget {
   const _DriverCallScreen({
     required this.driverName,
     required this.vehicleInfo,
+    this.driverPhoto,
     this.rideId,
     this.incomingCallId,
     required this.onOpenMessage,
@@ -4147,6 +4148,7 @@ class _DriverCallScreen extends StatefulWidget {
 
   final String driverName;
   final String vehicleInfo;
+  final Uint8List? driverPhoto;
   final String? rideId;
   final String? incomingCallId;
   final VoidCallback onOpenMessage;
@@ -4273,13 +4275,20 @@ class _DriverCallScreenState extends State<_DriverCallScreen> {
                   color: Colors.white12,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
-                  'KONECTA Masked Call · +234 803 ••• 4820',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white70,
-                  ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline_rounded, size: 13, color: Colors.white70),
+                    SizedBox(width: 6),
+                    Text(
+                      'KONECTA Voice Call',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Column(
@@ -4291,8 +4300,16 @@ class _DriverCallScreenState extends State<_DriverCallScreen> {
                       shape: BoxShape.circle,
                       color: Colors.white12,
                       border: Border.all(color: Colors.white24, width: 2),
+                      image: widget.driverPhoto != null
+                          ? DecorationImage(
+                              image: MemoryImage(widget.driverPhoto!),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                     ),
-                    child: const Icon(Icons.person_rounded, color: Colors.white, size: 46),
+                    child: widget.driverPhoto == null
+                        ? const Icon(Icons.person_rounded, color: Colors.white, size: 46)
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -4308,22 +4325,13 @@ class _DriverCallScreenState extends State<_DriverCallScreen> {
                     widget.vehicleInfo,
                     style: const TextStyle(fontSize: 14, color: Colors.white70),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     _statusText(),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF7DD3FC),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ValueListenableBuilder<String>(
-                    valueListenable: _callSession.diagnostics,
-                    builder: (context, value, _) => Text(
-                      value,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: Colors.white54),
+                      color: Color(0xFF86EFAC),
                     ),
                   ),
                 ],

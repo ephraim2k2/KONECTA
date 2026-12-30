@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'metered_ice_config.dart';
@@ -35,39 +35,9 @@ class KonectaVoiceCallSession {
 
   bool _speakerOn = true;
   bool _connectedReported = false;
-  bool _hasTurnConfigured = false;
-
-  final ValueNotifier<String> diagnostics =
-      ValueNotifier<String>('ICE: starting');
-  String _iceState = 'new';
-  int _hostCands = 0;
-  int _srflxCands = 0;
-  int _relayCands = 0;
-  String _signalError = '';
 
   final _stateController = StreamController<String>.broadcast();
   Stream<String> get stateStream => _stateController.stream;
-
-  void _noteLocalCandidate(String? c) {
-    if (c == null) return;
-    if (c.contains(' typ relay')) {
-      _relayCands++;
-    } else if (c.contains(' typ srflx')) {
-      _srflxCands++;
-    } else if (c.contains(' typ host')) {
-      _hostCands++;
-    }
-    _updateDiag();
-  }
-
-  void _updateDiag() {
-    if (_disposed) return;
-    final turnNote =
-        _hasTurnConfigured ? '' : ' · Add Metered key in Super Admin';
-    final err = _signalError.isEmpty ? '' : ' · $_signalError';
-    diagnostics.value =
-        'ICE: $_iceState · host $_hostCands · stun $_srflxCands · relay $_relayCands$turnNote$err';
-  }
 
   CollectionReference<Map<String, dynamic>> _callsRef(String rideId) =>
       FirebaseFirestore.instance
@@ -93,8 +63,6 @@ class KonectaVoiceCallSession {
     } catch (_) {}
 
     final built = await MeteredIceConfig.buildConfig(firestoreDoc: meteredDoc);
-    _hasTurnConfigured = built.hasTurn;
-    _updateDiag();
     return built.config;
   }
 
@@ -176,21 +144,11 @@ class KonectaVoiceCallSession {
 
     pc.onIceConnectionState = (RTCIceConnectionState state) {
       if (_disposed) return;
-      _iceState = state
-          .toString()
-          .split('.')
-          .last
-          .replaceFirst('RTCIceConnectionState', '');
-      _updateDiag();
       if (state == RTCIceConnectionState.RTCIceConnectionStateConnected ||
           state == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
         _markConnected();
       } else if (state == RTCIceConnectionState.RTCIceConnectionStateFailed) {
-        _stateController.add(
-          _hasTurnConfigured
-              ? 'Network blocked (ICE failed)'
-              : 'Configure Metered TURN in Super Admin',
-        );
+        _stateController.add('Unable to connect call');
       }
     };
   }
@@ -238,19 +196,19 @@ class KonectaVoiceCallSession {
   }) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
-      _stateController.add('Not signed in');
+      _stateController.add('Unable to place call');
       return;
     }
 
     _rideId = rideId;
     _remoteDescriptionSet = false;
     _pendingRemoteCandidates.clear();
-    _stateController.add('Requesting mic…');
+    _stateController.add('Calling…');
 
     try {
       final hasMic = await _ensureMicPermission();
       if (!hasMic) {
-        if (!_disposed) _stateController.add('Mic permission denied');
+        if (!_disposed) _stateController.add('Microphone access required');
         return;
       }
 
@@ -277,20 +235,13 @@ class KonectaVoiceCallSession {
 
       _pc!.onIceCandidate = (RTCIceCandidate candidate) {
         if (candidate.candidate == null || _disposed) return;
-        _noteLocalCandidate(candidate.candidate);
         final payload = {
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
           'sdpMLineIndex': candidate.sdpMLineIndex,
         };
         if (callDocCreated) {
-          callDoc.collection('callerCandidates').add(payload).then(
-            (_) {},
-            onError: (Object _) {
-              _signalError = 'signal write denied';
-              _updateDiag();
-            },
-          );
+          callDoc.collection('callerCandidates').add(payload).catchError((_) => callDoc);
         } else {
           localIceQueue.add(payload);
         }
@@ -336,7 +287,7 @@ class KonectaVoiceCallSession {
           _remoteDescriptionSet = true;
           await _flushPendingCandidates();
           if (!_disposed && !_connectedReported) {
-            _stateController.add('Connecting audio…');
+            _stateController.add('Connecting…');
           }
         }
       });
@@ -357,9 +308,9 @@ class KonectaVoiceCallSession {
           }
         }
       });
-    } catch (e) {
+    } catch (_) {
       if (!_disposed) {
-        _stateController.add('Call failed: ${e.toString().split('\n').first}');
+        _stateController.add('Unable to connect call');
       }
     }
   }
@@ -377,7 +328,7 @@ class KonectaVoiceCallSession {
     try {
       final hasMic = await _ensureMicPermission();
       if (!hasMic) {
-        if (!_disposed) _stateController.add('Mic permission denied');
+        if (!_disposed) _stateController.add('Microphone access required');
         return;
       }
 
@@ -407,18 +358,11 @@ class KonectaVoiceCallSession {
 
       _pc!.onIceCandidate = (RTCIceCandidate candidate) {
         if (candidate.candidate == null || _disposed) return;
-        _noteLocalCandidate(candidate.candidate);
         callDoc.collection('calleeCandidates').add({
           'candidate': candidate.candidate,
           'sdpMid': candidate.sdpMid,
           'sdpMLineIndex': candidate.sdpMLineIndex,
-        }).then(
-          (_) {},
-          onError: (Object _) {
-            _signalError = 'signal write denied';
-            _updateDiag();
-          },
-        );
+        }).catchError((_) => callDoc);
       };
 
       await _pc!.setRemoteDescription(
@@ -465,9 +409,9 @@ class KonectaVoiceCallSession {
           }
         }
       });
-    } catch (e) {
+    } catch (_) {
       if (!_disposed) {
-        _stateController.add('Call failed: ${e.toString().split('\n').first}');
+        _stateController.add('Unable to connect call');
       }
     }
   }
