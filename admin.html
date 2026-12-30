@@ -305,7 +305,7 @@
         <button class="tab-btn active" data-tab="ridesPanel" type="button">Live Rides</button>
         <button class="tab-btn" data-tab="driversPanel" type="button">Drivers</button>
         <button class="tab-btn" data-tab="pricingPanel" type="button">Fare Pricing</button>
-        <button class="tab-btn" data-tab="voicePanel" type="button">Voice Calls (Agora)</button>
+        <button class="tab-btn" data-tab="voicePanel" type="button">Voice Calls (Metered)</button>
         <button class="tab-btn" data-tab="usersPanel" type="button">Users</button>
       </div>
 
@@ -418,21 +418,77 @@
         </form>
       </section>
 
-      <!-- Voice Calls (Agora) Panel -->
+      <!-- Voice Calls (Metered TURN) Panel -->
       <section id="voicePanel" class="panel hidden">
         <div class="panel-head">
-          <h2>In-App Voice Calls (Agora RTC · <code>pricing/agora</code>)</h2>
+          <h2 id="voiceHeading">In-App Voice Calls (WebRTC + Metered.ca TURN · <code>pricing/metered</code>)</h2>
         </div>
-        <p style="font-size:13px;color:var(--muted);margin-top:0;">
-          Paste your 32-character Agora <strong>App ID</strong> and <strong>Primary Certificate</strong> from Agora Studio. Your certificate is stored securely in Firestore (never committed to GitHub), and mobile devices automatically sign short-lived <code>007</code> voice tokens per call.
+        <p id="meteredHelp" style="font-size:13px;color:var(--muted);margin-top:0;">
+          Sign in to <a href="https://dashboard.metered.ca/" target="_blank" rel="noopener">dashboard.metered.ca</a> &rarr; <strong>TURN Server / Developers</strong> and paste either your <strong>Metered TURN API URL</strong> (recommended, 1-click copy) <em>or</em> your static TURN Username &amp; Password below. Stored securely in Firestore (never committed to GitHub).
         </p>
-        <form id="agoraForm">
-          <label for="agoraAppIdInput">Agora App ID (32 hex chars)</label>
-          <input id="agoraAppIdInput" type="text" value="c126d90ef925412a99cdb0dfb3b35e96" minlength="32" maxlength="32" required />
-          <label for="agoraCertInput">Agora Primary Certificate (32 hex chars)</label>
-          <input id="agoraCertInput" type="password" placeholder="Paste Primary certificate (bdbb2f...2d46)" minlength="32" maxlength="32" required />
-          <button class="btn-primary" type="submit">Save Agora Voice Credentials</button>
-          <div id="agoraStatus" class="status-msg"></div>
+        <form id="meteredForm" aria-labelledby="voiceHeading" aria-describedby="meteredHelp">
+          <fieldset class="tier-box" style="margin-bottom:14px;">
+            <legend style="font-weight:700;font-size:13.5px;padding:0 6px;">Option 1 (Recommended): Metered TURN Credentials API</legend>
+            <label for="meteredApiUrlInput">Metered TURN API URL (or App Subdomain, e.g. <code>konecta.metered.live</code>)</label>
+            <input
+              id="meteredApiUrlInput"
+              name="meteredApiUrl"
+              type="text"
+              placeholder="https://your-app.metered.live/api/v1/turn/credentials?apiKey=..."
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            />
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label for="meteredApiKeyInput" style="margin-bottom:4px;">Metered API Key (optional if already included in URL above)</label>
+              <button id="toggleMeteredSecretBtn" class="btn-outline btn-sm" type="button" aria-pressed="false" style="padding:3px 9px;font-size:11.5px;">Show Secrets</button>
+            </div>
+            <input
+              id="meteredApiKeyInput"
+              name="meteredApiKey"
+              type="password"
+              placeholder="Paste apiKey if you entered only subdomain above"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            />
+          </fieldset>
+
+          <fieldset class="tier-box" style="margin-bottom:14px;">
+            <legend style="font-weight:700;font-size:13.5px;padding:0 6px;">Option 2 (Optional Fallback): Static TURN Username &amp; Password</legend>
+            <div class="pricing-grid" style="margin-bottom:0;">
+              <div>
+                <label for="meteredTurnUserInput">TURN Username</label>
+                <input
+                  id="meteredTurnUserInput"
+                  name="meteredTurnUsername"
+                  type="text"
+                  placeholder="From Metered static credentials"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </div>
+              <div>
+                <label for="meteredTurnPassInput">TURN Password (Credential)</label>
+                <input
+                  id="meteredTurnPassInput"
+                  name="meteredTurnPassword"
+                  type="password"
+                  placeholder="From Metered static credentials"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="saveMeteredBtn" class="btn-primary" type="submit">Save Metered TURN Credentials</button>
+            <button id="testMeteredBtn" class="btn-outline" type="button">Test TURN API URL</button>
+          </div>
+          <div id="meteredStatus" class="status-msg" role="status" aria-live="polite"></div>
         </form>
       </section>
 
@@ -684,11 +740,17 @@
       );
 
       unsubscribers.push(
-        onSnapshot(doc(db, 'pricing', 'agora'), (snap) => {
+        onSnapshot(doc(db, 'pricing', 'metered'), (snap) => {
           if (!snap.exists()) return;
           const d = snap.data();
-          if (d.appId) document.getElementById('agoraAppIdInput').value = d.appId;
-          if (d.appCertificate) document.getElementById('agoraCertInput').value = d.appCertificate;
+          if (d.apiUrl) {
+            document.getElementById('meteredApiUrlInput').value = d.apiUrl;
+          } else if (d.appDomain) {
+            document.getElementById('meteredApiUrlInput').value = d.appDomain;
+          }
+          if (d.apiKey) document.getElementById('meteredApiKeyInput').value = d.apiKey;
+          if (d.turnUsername) document.getElementById('meteredTurnUserInput').value = d.turnUsername;
+          if (d.turnPassword) document.getElementById('meteredTurnPassInput').value = d.turnPassword;
         }),
       );
     }
@@ -812,19 +874,130 @@
         statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
       }
     });
-    document.getElementById('agoraForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('agoraStatus');
-      statusEl.textContent = 'Saving…';
+    function buildMeteredEndpoint(rawUrlOrDomain, rawKey) {
+      const u = (rawUrlOrDomain || '').trim();
+      const k = (rawKey || '').trim();
+      if (!u) return null;
+      if (u.startsWith('https://') || u.startsWith('http://')) {
+        try {
+          const parsed = new URL(u);
+          if (parsed.searchParams.get('apiKey')) return parsed.toString();
+          if (k) {
+            if (!parsed.pathname || parsed.pathname === '/') {
+              parsed.pathname = '/api/v1/turn/credentials';
+            }
+            parsed.searchParams.set('apiKey', k);
+            return parsed.toString();
+          }
+        } catch (_) {}
+        return null;
+      }
+      if (!k) return null;
+      let host = u.replace(/^https?:\/\//, '').split('/')[0].trim();
+      if (!host) return null;
+      if (!host.includes('.')) host = `${host}.metered.live`;
+      return `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(k)}`;
+    }
+
+    document.getElementById('toggleMeteredSecretBtn').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const showing = btn.getAttribute('aria-pressed') === 'true';
+      const nextShow = !showing;
+      btn.setAttribute('aria-pressed', String(nextShow));
+      btn.textContent = nextShow ? 'Hide Secrets' : 'Show Secrets';
+      document.getElementById('meteredApiKeyInput').type = nextShow ? 'text' : 'password';
+      document.getElementById('meteredTurnPassInput').type = nextShow ? 'text' : 'password';
+    });
+
+    async function fetchMeteredServers(endpoint) {
+      const resp = await fetch(endpoint);
+      if (!resp.ok) throw new Error(`Metered API HTTP ${resp.status}`);
+      const json = await resp.json();
+      if (!Array.isArray(json)) throw new Error('Unexpected response format from Metered.');
+      return json;
+    }
+
+    document.getElementById('testMeteredBtn').addEventListener('click', async () => {
+      const statusEl = document.getElementById('meteredStatus');
+      statusEl.style.color = 'var(--primary)';
+      const rawUrl = document.getElementById('meteredApiUrlInput').value;
+      const rawKey = document.getElementById('meteredApiKeyInput').value;
+      const endpoint = buildMeteredEndpoint(rawUrl, rawKey);
+      if (!endpoint) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = 'Paste your Metered TURN API URL (including ?apiKey=...) or both Subdomain and API Key first.';
+        return;
+      }
+      statusEl.textContent = 'Testing Metered TURN API…';
       try {
-        await setDoc(doc(db, 'pricing', 'agora'), {
-          appId: document.getElementById('agoraAppIdInput').value.trim(),
-          appCertificate: document.getElementById('agoraCertInput').value.trim(),
-          updatedAt: serverTimestamp(),
-        });
-        statusEl.textContent = 'Saved! In-app Agora voice calls are now authenticated and active.';
+        const servers = await fetchMeteredServers(endpoint);
+        const turnCount = servers.filter((s) => String(s.urls || '').startsWith('turn')).length;
+        statusEl.style.color = 'var(--primary)';
+        statusEl.textContent = `Verified! Metered returned ${servers.length} ICE servers (${turnCount} TURN relays). Click "Save Metered TURN Credentials" to activate.`;
       } catch (err) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = 'Test failed: ' + (err.message || 'Check your Metered URL / API key.');
+      }
+    });
+
+    document.getElementById('meteredForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveMeteredBtn');
+      const statusEl = document.getElementById('meteredStatus');
+      const rawUrl = document.getElementById('meteredApiUrlInput').value.trim();
+      const rawKey = document.getElementById('meteredApiKeyInput').value.trim();
+      const turnUser = document.getElementById('meteredTurnUserInput').value.trim();
+      const turnPass = document.getElementById('meteredTurnPassInput').value.trim();
+      const endpoint = buildMeteredEndpoint(rawUrl, rawKey);
+
+      if (!endpoint && !(turnUser && turnPass)) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = 'Enter either your Metered TURN API URL (Option 1) or Static TURN Username & Password (Option 2).';
+        document.getElementById('meteredApiUrlInput').focus();
+        return;
+      }
+
+      saveBtn.disabled = true;
+      statusEl.style.color = 'var(--primary)';
+      statusEl.textContent = 'Verifying & saving Metered TURN credentials…';
+
+      let cachedIceServers = [];
+      let verifyNote = '';
+      if (endpoint) {
+        try {
+          cachedIceServers = await fetchMeteredServers(endpoint);
+          const turnCount = cachedIceServers.filter((s) => String(s.urls || '').startsWith('turn')).length;
+          verifyNote = ` (${turnCount} TURN relays verified live)`;
+        } catch (err) {
+          if (!(turnUser && turnPass)) {
+            saveBtn.disabled = false;
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Could not verify Metered API URL: ' + (err.message || 'Check URL/API key.');
+            return;
+          }
+        }
+      }
+
+      try {
+        const payload = {
+          apiUrl: endpoint || rawUrl,
+          appDomain: rawUrl.startsWith('http') ? '' : rawUrl,
+          apiKey: rawKey,
+          turnUsername: turnUser,
+          turnPassword: turnPass,
+          updatedAt: serverTimestamp(),
+        };
+        if (cachedIceServers.length > 0) {
+          payload.cachedIceServers = cachedIceServers;
+        }
+        await setDoc(doc(db, 'pricing', 'metered'), payload);
+        statusEl.style.color = 'var(--primary)';
+        statusEl.textContent = `Saved! WebRTC + Metered TURN voice calls are active${verifyNote}.`;
+      } catch (err) {
+        statusEl.style.color = 'var(--danger)';
         statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
+      } finally {
+        saveBtn.disabled = false;
       }
     });
   </script>
