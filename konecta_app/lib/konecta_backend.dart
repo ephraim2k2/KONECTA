@@ -7,44 +7,99 @@ class AbujaTierRate {
   const AbujaTierRate({
     required this.baseFare,
     required this.perKm,
+    required this.perMin,
   });
 
   final int baseFare;
   final int perKm;
+  final int perMin;
 
   factory AbujaTierRate.fromMap(Map<String, dynamic>? map, AbujaTierRate fallback) {
     if (map == null) return fallback;
     return AbujaTierRate(
       baseFare: (map['baseFare'] as num?)?.toInt() ?? fallback.baseFare,
       perKm: (map['perKm'] as num?)?.toInt() ?? fallback.perKm,
+      perMin: (map['perMin'] as num?)?.toInt() ?? fallback.perMin,
     );
   }
 }
 
+/// KONECTA pricing formula:
+///   Ride Price = B + (D * Rd) + (T * Rt) + F
+/// Where:
+///   B  = Base fare (`baseFare`)
+///   D  = Distance in km
+///   Rd = Price per km (`perKm`)
+///   T  = Estimated travel time in minutes (~30 km/h urban speed => 2 min/km)
+///   Rt = Price per minute (`perMin`)
+///   F  = Booking / service fee (`serviceFee`)
 class AbujaPricingConfig {
   const AbujaPricingConfig({
-    this.minFare = 1000,
+    this.minFare = 700,
+    this.serviceFee = 200,
     this.surgeMultiplier = 1.0,
     this.tiers = const {
-      'economy': AbujaTierRate(baseFare: 1400, perKm: 300),
-      'comfort': AbujaTierRate(baseFare: 2200, perKm: 450),
-      'suv': AbujaTierRate(baseFare: 4200, perKm: 800),
-      'bike': AbujaTierRate(baseFare: 700, perKm: 180),
+      'economy': AbujaTierRate(baseFare: 500, perKm: 200, perMin: 30),
+      'comfort': AbujaTierRate(baseFare: 800, perKm: 280, perMin: 45),
+      'suv': AbujaTierRate(baseFare: 1500, perKm: 450, perMin: 70),
+      'bike': AbujaTierRate(baseFare: 300, perKm: 120, perMin: 15),
     },
   });
 
   final int minFare;
+  final int serviceFee;
   final double surgeMultiplier;
   final Map<String, AbujaTierRate> tiers;
 
-  int calculateFare(String tierId, double distanceKm) {
+  /// Urban travel time estimate at ~30 km/h average city speed (10 km = 20 min).
+  static int estimateTravelMinutes(double distanceKm) {
+    return (distanceKm * 2.0).round().clamp(2, 720);
+  }
+
+  ({
+    int baseFare,
+    int distanceCharge,
+    int timeCharge,
+    int serviceFee,
+    int minutes,
+    int total,
+  }) fareBreakdown(
+    String tierId,
+    double distanceKm, {
+    int? durationMinutes,
+  }) {
     const defaults = AbujaPricingConfig();
     final rate = tiers[tierId] ??
         defaults.tiers[tierId] ??
-        const AbujaTierRate(baseFare: 1400, perKm: 300);
-    final raw = (rate.baseFare + (rate.perKm * distanceKm)) * surgeMultiplier;
-    final rounded = ((raw / 100).round()) * 100;
-    return rounded < minFare ? minFare : rounded;
+        const AbujaTierRate(baseFare: 500, perKm: 200, perMin: 30);
+    final mins = durationMinutes ?? estimateTravelMinutes(distanceKm);
+    final distCharge = (distanceKm * rate.perKm).round();
+    final timeCharge = mins * rate.perMin;
+    final tripCore =
+        ((rate.baseFare + distCharge + timeCharge) * surgeMultiplier).round();
+    final raw = tripCore + serviceFee;
+    final rounded = ((raw / 50).round()) * 50;
+    final total = rounded < minFare ? minFare : rounded;
+    return (
+      baseFare: rate.baseFare,
+      distanceCharge: distCharge,
+      timeCharge: timeCharge,
+      serviceFee: serviceFee,
+      minutes: mins,
+      total: total,
+    );
+  }
+
+  int calculateFare(
+    String tierId,
+    double distanceKm, {
+    int? durationMinutes,
+  }) {
+    return fareBreakdown(
+      tierId,
+      distanceKm,
+      durationMinutes: durationMinutes,
+    ).total;
   }
 
   factory AbujaPricingConfig.fromFirestore(
@@ -63,6 +118,7 @@ class AbujaPricingConfig {
     }
     return AbujaPricingConfig(
       minFare: (d['minFare'] as num?)?.toInt() ?? defaults.minFare,
+      serviceFee: (d['serviceFee'] as num?)?.toInt() ?? defaults.serviceFee,
       surgeMultiplier:
           (d['surgeMultiplier'] as num?)?.toDouble() ?? defaults.surgeMultiplier,
       tiers: parsed,

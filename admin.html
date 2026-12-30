@@ -370,51 +370,70 @@
       <!-- Pricing Panel -->
       <section id="pricingPanel" class="panel hidden">
         <div class="panel-head">
-          <h2>Remote Fare Pricing (<code>pricing/abuja</code>)</h2>
+          <h2 id="pricingHeading">Remote Fare Pricing (<code>pricing/abuja</code>)</h2>
+          <span id="pricingSampleBadge" class="pill">10 km · 20 min Economy = ₦3,300</span>
         </div>
-        <form id="pricingForm">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
+        <p style="font-size:13px;color:var(--muted);margin-top:0;">
+          Formula: <strong>Ride Price = B + (D &times; R<sub>d</sub>) + (T &times; R<sub>t</sub>) + F</strong> &mdash; Base Fare (<em>B</em>) + Distance km (<em>D &times; R<sub>d</sub></em>) + Travel Minutes (<em>T &times; R<sub>t</sub></em>) + Service Fee (<em>F</em>).
+        </p>
+        <form id="pricingForm" aria-labelledby="pricingHeading">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px;">
+            <div>
+              <label for="serviceFeeInput">Booking / Service Fee F (₦)</label>
+              <input id="serviceFeeInput" name="serviceFee" type="number" min="0" step="50" value="200" required />
+            </div>
             <div>
               <label for="minFareInput">Minimum Fare (₦)</label>
-              <input id="minFareInput" type="number" min="200" step="100" value="1000" required />
+              <input id="minFareInput" name="minFare" type="number" min="200" step="50" value="700" required />
             </div>
             <div>
               <label for="surgeInput">Surge Multiplier</label>
-              <input id="surgeInput" type="number" min="0.5" max="5" step="0.1" value="1.0" required />
+              <input id="surgeInput" name="surgeMultiplier" type="number" min="0.5" max="5" step="0.1" value="1.0" required />
             </div>
           </div>
           <div class="pricing-grid">
             <div class="tier-box">
               <h3>Economy</h3>
-              <label for="ecoBase">Base Fare (₦)</label>
-              <input id="ecoBase" type="number" value="1400" required />
-              <label for="ecoKm">Per Km (₦)</label>
-              <input id="ecoKm" type="number" value="300" required />
+              <label for="ecoBase">Base Fare B (₦)</label>
+              <input id="ecoBase" name="ecoBase" type="number" value="500" required />
+              <label for="ecoKm">Per Km Rd (₦)</label>
+              <input id="ecoKm" name="ecoKm" type="number" value="200" required />
+              <label for="ecoMin">Per Minute Rt (₦)</label>
+              <input id="ecoMin" name="ecoMin" type="number" value="30" required />
             </div>
             <div class="tier-box">
               <h3>Premium (Comfort)</h3>
-              <label for="comfBase">Base Fare (₦)</label>
-              <input id="comfBase" type="number" value="2200" required />
-              <label for="comfKm">Per Km (₦)</label>
-              <input id="comfKm" type="number" value="450" required />
+              <label for="comfBase">Base Fare B (₦)</label>
+              <input id="comfBase" name="comfBase" type="number" value="800" required />
+              <label for="comfKm">Per Km Rd (₦)</label>
+              <input id="comfKm" name="comfKm" type="number" value="280" required />
+              <label for="comfMin">Per Minute Rt (₦)</label>
+              <input id="comfMin" name="comfMin" type="number" value="45" required />
             </div>
             <div class="tier-box">
               <h3>Luxury SUV</h3>
-              <label for="suvBase">Base Fare (₦)</label>
-              <input id="suvBase" type="number" value="4200" required />
-              <label for="suvKm">Per Km (₦)</label>
-              <input id="suvKm" type="number" value="800" required />
+              <label for="suvBase">Base Fare B (₦)</label>
+              <input id="suvBase" name="suvBase" type="number" value="1500" required />
+              <label for="suvKm">Per Km Rd (₦)</label>
+              <input id="suvKm" name="suvKm" type="number" value="450" required />
+              <label for="suvMin">Per Minute Rt (₦)</label>
+              <input id="suvMin" name="suvMin" type="number" value="70" required />
             </div>
             <div class="tier-box">
               <h3>Quick Drop (Bike)</h3>
-              <label for="bikeBase">Base Fare (₦)</label>
-              <input id="bikeBase" type="number" value="700" required />
-              <label for="bikeKm">Per Km (₦)</label>
-              <input id="bikeKm" type="number" value="180" required />
+              <label for="bikeBase">Base Fare B (₦)</label>
+              <input id="bikeBase" name="bikeBase" type="number" value="300" required />
+              <label for="bikeKm">Per Km Rd (₦)</label>
+              <input id="bikeKm" name="bikeKm" type="number" value="120" required />
+              <label for="bikeMin">Per Minute Rt (₦)</label>
+              <input id="bikeMin" name="bikeMin" type="number" value="15" required />
             </div>
           </div>
-          <button class="btn-primary" type="submit">Save Live Pricing to App</button>
-          <div id="pricingStatus" class="status-msg"></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn-primary" type="submit">Save Live Pricing to App</button>
+            <button id="loadDefaultFormulaBtn" class="btn-outline" type="button">Load KONECTA Formula Preset (₦500 / ₦200 / ₦30 / ₦200)</button>
+          </div>
+          <div id="pricingStatus" class="status-msg" role="status" aria-live="polite"></div>
         </form>
       </section>
 
@@ -716,26 +735,35 @@
 
       unsubscribers.push(
         onSnapshot(doc(db, 'pricing', 'abuja'), (snap) => {
-          if (!snap.exists()) return;
+          if (!snap.exists()) {
+            updateSampleFareBadge();
+            return;
+          }
           const d = snap.data();
-          document.getElementById('minFareInput').value = d.minFare ?? 1000;
+          document.getElementById('serviceFeeInput').value = d.serviceFee ?? 200;
+          document.getElementById('minFareInput').value = d.minFare ?? 700;
           document.getElementById('surgeInput').value = d.surgeMultiplier ?? 1.0;
           if (d.tiers?.economy) {
-            document.getElementById('ecoBase').value = d.tiers.economy.baseFare ?? 1400;
-            document.getElementById('ecoKm').value = d.tiers.economy.perKm ?? 300;
+            document.getElementById('ecoBase').value = d.tiers.economy.baseFare ?? 500;
+            document.getElementById('ecoKm').value = d.tiers.economy.perKm ?? 200;
+            document.getElementById('ecoMin').value = d.tiers.economy.perMin ?? 30;
           }
           if (d.tiers?.comfort) {
-            document.getElementById('comfBase').value = d.tiers.comfort.baseFare ?? 2200;
-            document.getElementById('comfKm').value = d.tiers.comfort.perKm ?? 450;
+            document.getElementById('comfBase').value = d.tiers.comfort.baseFare ?? 800;
+            document.getElementById('comfKm').value = d.tiers.comfort.perKm ?? 280;
+            document.getElementById('comfMin').value = d.tiers.comfort.perMin ?? 45;
           }
           if (d.tiers?.suv) {
-            document.getElementById('suvBase').value = d.tiers.suv.baseFare ?? 4200;
-            document.getElementById('suvKm').value = d.tiers.suv.perKm ?? 800;
+            document.getElementById('suvBase').value = d.tiers.suv.baseFare ?? 1500;
+            document.getElementById('suvKm').value = d.tiers.suv.perKm ?? 450;
+            document.getElementById('suvMin').value = d.tiers.suv.perMin ?? 70;
           }
           if (d.tiers?.bike) {
-            document.getElementById('bikeBase').value = d.tiers.bike.baseFare ?? 700;
-            document.getElementById('bikeKm').value = d.tiers.bike.perKm ?? 180;
+            document.getElementById('bikeBase').value = d.tiers.bike.baseFare ?? 300;
+            document.getElementById('bikeKm').value = d.tiers.bike.perKm ?? 120;
+            document.getElementById('bikeMin').value = d.tiers.bike.perMin ?? 15;
           }
+          updateSampleFareBadge();
         }),
       );
 
@@ -841,35 +869,78 @@
       });
     }
 
+    function updateSampleFareBadge() {
+      const b = Number(document.getElementById('ecoBase').value) || 0;
+      const rd = Number(document.getElementById('ecoKm').value) || 0;
+      const rt = Number(document.getElementById('ecoMin').value) || 0;
+      const f = Number(document.getElementById('serviceFeeInput').value) || 0;
+      const minF = Number(document.getElementById('minFareInput').value) || 0;
+      const surge = Number(document.getElementById('surgeInput').value) || 1;
+      const raw = Math.round((b + 10 * rd + 20 * rt) * surge) + f;
+      const rounded = Math.round(raw / 50) * 50;
+      const total = Math.max(minF, rounded);
+      document.getElementById('pricingSampleBadge').textContent =
+        `10 km · 20 min Economy = ${ngn(total)}`;
+    }
+
+    document.getElementById('pricingForm').addEventListener('input', updateSampleFareBadge);
+
+    document.getElementById('loadDefaultFormulaBtn').addEventListener('click', () => {
+      document.getElementById('serviceFeeInput').value = 200;
+      document.getElementById('minFareInput').value = 700;
+      document.getElementById('surgeInput').value = 1.0;
+      document.getElementById('ecoBase').value = 500;
+      document.getElementById('ecoKm').value = 200;
+      document.getElementById('ecoMin').value = 30;
+      document.getElementById('comfBase').value = 800;
+      document.getElementById('comfKm').value = 280;
+      document.getElementById('comfMin').value = 45;
+      document.getElementById('suvBase').value = 1500;
+      document.getElementById('suvKm').value = 450;
+      document.getElementById('suvMin').value = 70;
+      document.getElementById('bikeBase').value = 300;
+      document.getElementById('bikeKm').value = 120;
+      document.getElementById('bikeMin').value = 15;
+      updateSampleFareBadge();
+      document.getElementById('pricingStatus').textContent =
+        'KONECTA preset loaded — click "Save Live Pricing to App" to publish to all phones.';
+    });
+
     document.getElementById('pricingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById('pricingStatus');
       statusEl.textContent = 'Saving…';
       try {
         await setDoc(doc(db, 'pricing', 'abuja'), {
+          serviceFee: Number(document.getElementById('serviceFeeInput').value),
           minFare: Number(document.getElementById('minFareInput').value),
           surgeMultiplier: Number(document.getElementById('surgeInput').value),
           tiers: {
             economy: {
               baseFare: Number(document.getElementById('ecoBase').value),
               perKm: Number(document.getElementById('ecoKm').value),
+              perMin: Number(document.getElementById('ecoMin').value),
             },
             comfort: {
               baseFare: Number(document.getElementById('comfBase').value),
               perKm: Number(document.getElementById('comfKm').value),
+              perMin: Number(document.getElementById('comfMin').value),
             },
             suv: {
               baseFare: Number(document.getElementById('suvBase').value),
               perKm: Number(document.getElementById('suvKm').value),
+              perMin: Number(document.getElementById('suvMin').value),
             },
             bike: {
               baseFare: Number(document.getElementById('bikeBase').value),
               perKm: Number(document.getElementById('bikeKm').value),
+              perMin: Number(document.getElementById('bikeMin').value),
             },
           },
           updatedAt: serverTimestamp(),
         });
-        statusEl.textContent = 'Saved! Mobile apps will use the new prices immediately.';
+        updateSampleFareBadge();
+        statusEl.textContent = 'Saved! Mobile apps will use the new B + (D×Rd) + (T×Rt) + F prices immediately.';
       } catch (err) {
         statusEl.textContent = 'Error: ' + (err.message || 'Permission denied.');
       }

@@ -1021,7 +1021,7 @@ class _KonectaShellState extends State<KonectaShell> {
   late final TextEditingController _profilePhoneController;
   late final TextEditingController _profileEmailController;
   String _rideFilter = 'recommended'; // recommended | faster | cheaper
-  String _selectedTierId = 'comfort';
+  String _selectedTierId = 'economy';
   String _paymentMethod = 'Card';
   int _fareOffset = 0;
   bool _locatingDriver = false;
@@ -1192,7 +1192,7 @@ class _KonectaShellState extends State<KonectaShell> {
 
   int _currentOfferFare() {
     final base = _recommendedFare() + _fareOffset;
-    return base < 1000 ? 1000 : base;
+    return base < _pricingConfig.minFare ? _pricingConfig.minFare : base;
   }
 
   void _showToast(String message) {
@@ -2987,6 +2987,23 @@ class _KonectaShellState extends State<KonectaShell> {
                           fontSize: 11.5,
                           color: KonectaColors.textMuted,
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Builder(
+                        builder: (_) {
+                          final distKm = _estimateDistanceKm();
+                          final bd = _pricingConfig.fareBreakdown(
+                            _selectedTierId,
+                            distKm,
+                          );
+                          return Text(
+                            '${distKm.toStringAsFixed(1)} km · ~${bd.minutes} min · Base ${formatNgn(bd.baseFare)} + ${formatNgn(bd.serviceFee)} fee',
+                            style: const TextStyle(
+                              fontSize: 10.8,
+                              color: KonectaColors.textMuted,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
