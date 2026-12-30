@@ -2011,9 +2011,11 @@ class _DriverShellState extends State<DriverShell> {
                       '${_vehicleCtrl.text} · ${_plateCtrl.text}',
                       style: const TextStyle(fontSize: 12.5, color: DriverPalette.textMuted),
                     ),
-                    const Text(
-                      'Face & Documents Verified',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: DriverPalette.primary),
+                    Text(
+                      widget.profile.faceScanScore > 0
+                          ? 'Face Scan Verified (${(widget.profile.faceScanScore * 100).round()}%) · Docs Attached'
+                          : 'Face & Documents Verified',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: DriverPalette.primary),
                     ),
                   ],
                 ),
@@ -2114,9 +2116,11 @@ class _DriverShellState extends State<DriverShell> {
               ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
+                  await _syncDriverOnlineState(includeKyc: true);
+                  if (!mounted) return;
                   setState(() {});
-                  _toast('Driver profile saved');
+                  _toast('Driver profile, face scan & vehicle photo saved');
                 },
                 child: const Text('Save Driver Details'),
               ),
