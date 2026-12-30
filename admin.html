@@ -551,6 +551,7 @@
               <tr>
                 <th>Name</th>
                 <th>Role</th>
+                <th>Email</th>
                 <th>Phone</th>
                 <th>Tier</th>
                 <th>Rides</th>
@@ -691,6 +692,7 @@
         th.textContent = u.name || 'User';
         tr.appendChild(th);
         tr.appendChild(cell('Role', u.role || 'rider'));
+        tr.appendChild(cell('Email', u.email || '—'));
         tr.appendChild(cell('Phone', u.phone || '—'));
         tr.appendChild(cell('Tier', u.accountTier || 'Personal'));
         tr.appendChild(cell('Rides', String(userRides.length)));

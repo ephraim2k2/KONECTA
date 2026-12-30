@@ -133,6 +133,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
   final _picker = ImagePicker();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
   final _vehicleCtrl = TextEditingController();
   final _plateCtrl = TextEditingController();
   late final AnimationController _scanAnimCtrl;
@@ -140,6 +142,7 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
   Uint8List? _selfieBytes;
   bool _scanningFace = false;
   bool _faceVerified = false;
+  bool _submitting = false;
   double _faceScanScore = 0.0;
   String _faceScanMessage = 'Center your face in good lighting';
   Uint8List? _vehicleBytes;
@@ -164,18 +167,34 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
     _scanAnimCtrl.dispose();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
     _vehicleCtrl.dispose();
     _plateCtrl.dispose();
     super.dispose();
   }
 
-  void submit() {
+  Future<void> submit() async {
+    if (_submitting) return;
     if (_nameCtrl.text.trim().isEmpty ||
         _phoneCtrl.text.trim().isEmpty ||
         _vehicleCtrl.text.trim().isEmpty ||
         _plateCtrl.text.trim().isEmpty) {
       setState(() => _error = 'Please fill in your name, phone, vehicle model, and plate number.');
       return;
+    }
+    final alreadyVerified = KonectaBackend.instance.isCurrentEmailVerified;
+    if (!alreadyVerified) {
+      final email = _emailCtrl.text.trim();
+      final password = _passwordCtrl.text;
+      if (!KonectaBackend.isValidEmail(email)) {
+        setState(() => _error = 'Please enter a valid email address for verification.');
+        return;
+      }
+      if (password.length < 6) {
+        setState(() => _error = 'Please enter a password (at least 6 characters).');
+        return;
+      }
     }
     if (!_faceVerified || _selfieBytes == null) {
       setState(() => _error = 'Please complete your Driver Face Scan & Selfie first.');
@@ -188,6 +207,27 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
     if (_licenseFileName == null || _ninFileName == null || _insuranceFileName == null) {
       setState(() => _error = 'Please upload all 3 required driver documents.');
       return;
+    }
+
+    if (!alreadyVerified) {
+      setState(() {
+        _submitting = true;
+        _error = null;
+      });
+      final res = await KonectaBackend.instance.registerOrSignInWithEmail(
+        email: _emailCtrl.text.trim(),
+        password: _passwordCtrl.text,
+        name: _nameCtrl.text.trim(),
+        phone: _phoneCtrl.text.trim(),
+        role: 'driver',
+        accountTier: 'Driver',
+      );
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      if (!res.ok) {
+        setState(() => _error = res.error ?? 'Could not create driver account.');
+        return;
+      }
     }
 
     widget.onVerified(
@@ -521,6 +561,21 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
               keyboardType: TextInputType.phone,
               decoration: _fieldDecoration('Phone number', '+234 803 000 0000'),
             ),
+            if (!KonectaBackend.instance.isCurrentEmailVerified) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: _fieldDecoration('Email address *', 'driver@gmail.com'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _passwordCtrl,
+                obscureText: true,
+                decoration: _fieldDecoration('Password (min 6 chars) *', 'Create a password'),
+              ),
+            ],
             const SizedBox(height: 12),
             TextField(
               controller: _vehicleCtrl,

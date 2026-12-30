@@ -386,6 +386,7 @@ class _KonectaRoot extends StatefulWidget {
 
 class _KonectaRootState extends State<_KonectaRoot> {
   bool _onboarded = false;
+  bool _pendingEmailVerification = false;
   AppRole _role = AppRole.passenger;
   String _userName = 'Abuja Explorer';
   String _userPhone = '+234 803 000 0000';
@@ -445,22 +446,50 @@ class _KonectaRootState extends State<_KonectaRoot> {
 
   @override
   Widget build(BuildContext context) {
+    if (_pendingEmailVerification) {
+      return _EmailVerificationScreen(
+        email: _userEmail,
+        onVerified: () => setState(() {
+          _pendingEmailVerification = false;
+          _onboarded = true;
+        }),
+        onChangeEmail: () async {
+          await KonectaBackend.instance.signOutAuth();
+          if (!mounted) return;
+          setState(() {
+            _pendingEmailVerification = false;
+            _onboarded = false;
+          });
+        },
+      );
+    }
+
     if (!_onboarded) {
       return _OnboardingScreen(
-        onFinishPassenger: (name, phone, email, mode) => setState(() {
+        onFinishPassenger: (name, phone, email, mode, {bool needsVerification = false}) => setState(() {
           if (name.trim().isNotEmpty) _userName = name.trim();
           if (phone.trim().isNotEmpty) _userPhone = phone.trim();
           if (email.trim().isNotEmpty) _userEmail = email.trim();
           _initialMode = mode;
           _role = AppRole.passenger;
-          _onboarded = true;
+          if (needsVerification) {
+            _pendingEmailVerification = true;
+          } else {
+            _onboarded = true;
+          }
         }),
         onFinishDriver: (driverData) => setState(() {
           _driverProfile = driverData;
           _userName = driverData.name;
           _userPhone = driverData.phone;
+          final realEmail = KonectaBackend.instance.currentEmail ?? '';
+          if (realEmail.isNotEmpty) _userEmail = realEmail;
           _role = AppRole.driver;
-          _onboarded = true;
+          if (KonectaBackend.instance.isCurrentEmailVerified) {
+            _onboarded = true;
+          } else {
+            _pendingEmailVerification = true;
+          }
         }),
       );
     }
@@ -514,8 +543,13 @@ class _OnboardingScreen extends StatefulWidget {
     required this.onFinishDriver,
   });
 
-  final void Function(String fullName, String phone, String email, AccountMode mode)
-      onFinishPassenger;
+  final void Function(
+    String fullName,
+    String phone,
+    String email,
+    AccountMode mode, {
+    bool needsVerification,
+  }) onFinishPassenger;
   final ValueChanged<DriverProfileData> onFinishDriver;
 
   @override
@@ -528,8 +562,12 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   AccountMode _selectedMode = AccountMode.individual;
   AppRole _selectedRole = AppRole.passenger;
+  bool _signInMode = false;
+  bool _obscurePassword = true;
+  bool _submitting = false;
   String? _formError;
   int _page = 0;
 
@@ -569,10 +607,12 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _next() {
+  Future<void> _next() async {
+    if (_submitting) return;
     if (_page < _totalPages - 1) {
       _controller.nextPage(
         duration: const Duration(milliseconds: 280),
@@ -583,11 +623,52 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
     } else {
       final name = _nameController.text.trim();
       final phone = _phoneController.text.trim();
-      if (name.isEmpty || phone.isEmpty) {
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+      if (!_signInMode && (name.isEmpty || phone.isEmpty)) {
         setState(() => _formError = 'Please enter your name and phone number to sign up.');
         return;
       }
-      widget.onFinishPassenger(name, phone, _emailController.text.trim(), _selectedMode);
+      if (!KonectaBackend.isValidEmail(email)) {
+        setState(() => _formError = 'Please enter a valid email address (we will send a verification link).');
+        return;
+      }
+      if (password.length < 6) {
+        setState(() => _formError = 'Please enter a password of at least 6 characters.');
+        return;
+      }
+
+      setState(() {
+        _submitting = true;
+        _formError = null;
+      });
+      final tierLabel = _selectedMode == AccountMode.family
+          ? 'Family'
+          : _selectedMode == AccountMode.corporate
+              ? 'Corporate'
+              : 'Personal';
+      final res = await KonectaBackend.instance.registerOrSignInWithEmail(
+        email: email,
+        password: password,
+        name: name.isEmpty ? 'KONECTA Rider' : name,
+        phone: phone.isEmpty ? '+2348000000000' : phone,
+        role: 'rider',
+        accountTier: tierLabel,
+        signInOnly: _signInMode,
+      );
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      if (!res.ok) {
+        setState(() => _formError = res.error ?? 'Could not sign up. Please try again.');
+        return;
+      }
+      widget.onFinishPassenger(
+        name.isEmpty ? 'KONECTA Rider' : name,
+        phone.isEmpty ? '+234 800 000 0000' : phone,
+        email,
+        _selectedMode,
+        needsVerification: !res.emailVerified,
+      );
     }
   }
 
@@ -829,14 +910,64 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                             TextField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
                               decoration: InputDecoration(
-                                labelText: 'Email (optional)',
-                                hintText: 'you@example.com',
+                                labelText: 'Email address *',
+                                hintText: 'you@gmail.com',
                                 filled: true,
                                 fillColor: KonectaColors.background,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14),
                                   borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              decoration: InputDecoration(
+                                labelText: 'Password (min 6 characters) *',
+                                hintText: 'Create a password',
+                                filled: true,
+                                fillColor: KonectaColors.background,
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () => setState(() {
+                                  _signInMode = !_signInMode;
+                                  _formError = null;
+                                }),
+                                child: Text(
+                                  _signInMode
+                                      ? 'New to KONECTA? Create an account'
+                                      : 'Already have an account? Sign in',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -965,14 +1096,187 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
               ),
               const SizedBox(height: 22),
               FilledButton(
-                onPressed: _next,
-                child: Text(
-                  isLast
-                      ? (_selectedRole == AppRole.driver
-                          ? 'Submit & Start Driving'
-                          : 'Create Account & Continue')
-                      : 'Continue',
+                onPressed: _submitting ? null : _next,
+                child: _submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        isLast
+                            ? (_selectedRole == AppRole.driver
+                                ? 'Submit & Start Driving'
+                                : (_signInMode
+                                    ? 'Sign In & Continue'
+                                    : 'Create Account & Verify Email'))
+                            : 'Continue',
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmailVerificationScreen extends StatefulWidget {
+  const _EmailVerificationScreen({
+    required this.email,
+    required this.onVerified,
+    required this.onChangeEmail,
+  });
+
+  final String email;
+  final VoidCallback onVerified;
+  final VoidCallback onChangeEmail;
+
+  @override
+  State<_EmailVerificationScreen> createState() =>
+      _EmailVerificationScreenState();
+}
+
+class _EmailVerificationScreenState extends State<_EmailVerificationScreen> {
+  bool _checking = false;
+  bool _resending = false;
+  String? _status;
+  bool _isError = false;
+
+  Future<void> _checkVerified() async {
+    setState(() {
+      _checking = true;
+      _status = null;
+      _isError = false;
+    });
+    final ok = await KonectaBackend.instance.refreshEmailVerified();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (ok) {
+      widget.onVerified();
+    } else {
+      setState(() {
+        _isError = true;
+        _status =
+            'Email not verified yet. Open the link in your inbox (or spam folder), then tap again.';
+      });
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() {
+      _resending = true;
+      _status = null;
+      _isError = false;
+    });
+    final sent = await KonectaBackend.instance.resendVerificationEmail();
+    if (!mounted) return;
+    setState(() {
+      _resending = false;
+      _isError = !sent;
+      _status = sent
+          ? 'Verification link re-sent to ${widget.email}.'
+          : 'Could not resend right now. Please wait a moment.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: KonectaColors.surface,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              Center(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: const BoxDecoration(
+                    color: KonectaColors.primarySoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.mark_email_read_rounded,
+                    size: 48,
+                    color: KonectaColors.primary,
+                  ),
                 ),
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'Verify your email',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: KonectaColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'We sent a free verification link to\n${widget.email}\n\nOpen your inbox (or spam folder) and tap the link to activate your KONECTA account.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: KonectaColors.textMuted,
+                ),
+              ),
+              if (_status != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _isError
+                        ? KonectaColors.sosSoft
+                        : KonectaColors.primarySoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _status!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _isError
+                          ? KonectaColors.sos
+                          : KonectaColors.primaryDark,
+                    ),
+                  ),
+                ),
+              ],
+              const Spacer(),
+              FilledButton(
+                onPressed: _checking ? null : _checkVerified,
+                child: _checking
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text("I've Verified My Email"),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: _resending ? null : _resend,
+                child: Text(
+                  _resending ? 'Sending…' : 'Resend Verification Email',
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: widget.onChangeEmail,
+                child: const Text('Use a different email'),
               ),
             ],
           ),

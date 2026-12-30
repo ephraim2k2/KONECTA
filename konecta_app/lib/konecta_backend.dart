@@ -368,6 +368,17 @@ class KonectaBackend {
   FirebaseFirestore? get _db => _initialized ? FirebaseFirestore.instance : null;
 
   String? get currentUid => _auth?.currentUser?.uid;
+  String? get currentEmail => _auth?.currentUser?.email;
+  bool get isCurrentEmailVerified => _auth?.currentUser?.emailVerified ?? false;
+
+  static final RegExp _emailRegex = RegExp(
+    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+  );
+
+  static bool isValidEmail(String email) {
+    final clean = email.trim();
+    return clean.isNotEmpty && clean.length <= 120 && _emailRegex.hasMatch(clean);
+  }
 
   Future<User?> ensureSignedIn({
     required String name,
@@ -388,8 +399,9 @@ class KonectaBackend {
         try {
           final userDoc = _db!.collection('users').doc(user.uid);
           final snap = await userDoc.get();
+          final realEmail = user.email?.trim() ?? '';
           if (!snap.exists) {
-            await userDoc.set({
+            final payload = <String, dynamic>{
               'uid': user.uid,
               'name': cleanName,
               'phone': cleanPhone,
@@ -397,14 +409,22 @@ class KonectaBackend {
               'accountTier': accountTier,
               'createdAt': FieldValue.serverTimestamp(),
               'updatedAt': FieldValue.serverTimestamp(),
-            });
+            };
+            if (isValidEmail(realEmail)) {
+              payload['email'] = realEmail;
+            }
+            await userDoc.set(payload);
           } else {
-            await userDoc.update({
+            final update = <String, dynamic>{
               'name': cleanName,
               'phone': cleanPhone,
               'accountTier': accountTier,
               'updatedAt': FieldValue.serverTimestamp(),
-            });
+            };
+            if (isValidEmail(realEmail)) {
+              update['email'] = realEmail;
+            }
+            await userDoc.update(update);
           }
         } catch (e) {
           lastError = e.toString();
@@ -417,53 +437,141 @@ class KonectaBackend {
     }
   }
 
-  Future<void> signInWithEmail({
+  Future<({bool ok, bool emailVerified, String? error})>
+      registerOrSignInWithEmail({
     required String email,
     required String password,
     required String name,
     required String phone,
     required String role,
+    String accountTier = 'Personal',
+    bool signInOnly = false,
   }) async {
-    if (!_initialized) return;
-    try {
-      final cred = await _auth!.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
+    if (!_initialized) {
+      return (ok: false, emailVerified: false, error: 'Backend is unavailable.');
+    }
+    final cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      return (
+        ok: false,
+        emailVerified: false,
+        error: 'Please enter a valid email address.',
       );
-      final user = cred.user;
-      if (user != null) {
-        await _db!.collection('users').doc(user.uid).set({
-          'uid': user.uid,
-          'email': email.trim(),
-          'name': name,
-          'phone': phone,
-          'role': role,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-      }
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found') {
-        final cred = await _auth!.createUserWithEmailAndPassword(
-          email: email.trim(),
+    }
+    if (password.length < 6) {
+      return (
+        ok: false,
+        emailVerified: false,
+        error: 'Password must be at least 6 characters.',
+      );
+    }
+
+    final cleanName = name.trim().isEmpty ? 'KONECTA User' : name.trim();
+    final cleanPhone =
+        phone.trim().length >= 5 ? phone.trim() : '+2348000000000';
+
+    try {
+      User? user;
+      if (signInOnly) {
+        final cred = await _auth!.signInWithEmailAndPassword(
+          email: cleanEmail,
           password: password,
         );
-        final user = cred.user;
-        if (user != null) {
-          await _db!.collection('users').doc(user.uid).set({
-            'uid': user.uid,
-            'email': email.trim(),
-            'name': name,
-            'phone': phone,
-            'role': role,
-            'accountTier': 'Personal',
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
+        user = cred.user;
       } else {
-        rethrow;
+        try {
+          final cred = await _auth!.createUserWithEmailAndPassword(
+            email: cleanEmail,
+            password: password,
+          );
+          user = cred.user;
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'email-already-in-use') {
+            final cred = await _auth!.signInWithEmailAndPassword(
+              email: cleanEmail,
+              password: password,
+            );
+            user = cred.user;
+          } else {
+            rethrow;
+          }
+        }
       }
+
+      if (user == null) {
+        return (
+          ok: false,
+          emailVerified: false,
+          error: 'Could not create account. Please try again.',
+        );
+      }
+
+      final userDoc = _db!.collection('users').doc(user.uid);
+      final snap = await userDoc.get();
+      if (!snap.exists) {
+        await userDoc.set({
+          'uid': user.uid,
+          'email': cleanEmail,
+          'name': cleanName,
+          'phone': cleanPhone,
+          'role': role,
+          'accountTier': accountTier,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await userDoc.update({
+          'email': cleanEmail,
+          'name': cleanName,
+          'phone': cleanPhone,
+          'accountTier': accountTier,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+
+      if (!user.emailVerified) {
+        await user.sendEmailVerification();
+      }
+
+      return (ok: true, emailVerified: user.emailVerified, error: null);
+    } on FirebaseAuthException catch (e) {
+      String msg = e.message ?? 'Authentication failed.';
+      if (e.code == 'invalid-email') {
+        msg = 'That email address is not valid.';
+      } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        msg = 'Incorrect email or password for this account.';
+      } else if (e.code == 'user-not-found') {
+        msg = 'No account found for this email. Switch to Create Account.';
+      } else if (e.code == 'weak-password') {
+        msg = 'Choose a stronger password (at least 6 characters).';
+      } else if (e.code == 'too-many-requests') {
+        msg = 'Too many attempts. Wait a minute and try again.';
+      }
+      return (ok: false, emailVerified: false, error: msg);
+    } catch (e) {
+      return (ok: false, emailVerified: false, error: e.toString());
     }
+  }
+
+  Future<bool> refreshEmailVerified() async {
+    if (!_initialized) return false;
+    final user = _auth?.currentUser;
+    if (user == null) return false;
+    await user.reload();
+    return _auth?.currentUser?.emailVerified ?? false;
+  }
+
+  Future<bool> resendVerificationEmail() async {
+    if (!_initialized) return false;
+    final user = _auth?.currentUser;
+    if (user == null || user.emailVerified) return false;
+    await user.sendEmailVerification();
+    return true;
+  }
+
+  Future<void> signOutAuth() async {
+    if (!_initialized) return;
+    await _auth?.signOut();
   }
 
   Future<void> upsertDriverProfile({
