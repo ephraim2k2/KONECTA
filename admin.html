@@ -239,6 +239,31 @@
       background: var(--bg);
     }
     .tier-box h3 { margin: 0 0 10px; font-size: 14.5px; }
+    .thumb-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: block;
+    }
+    .thumb-img.round { border-radius: 999px; }
+    dialog.admin-modal {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: min(680px, 92vw);
+      max-height: 85vh;
+      overflow: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.22);
+      background: var(--surface);
+      color: var(--text);
+    }
+    dialog.admin-modal::backdrop {
+      background: rgba(8, 61, 42, 0.45);
+      backdrop-filter: blur(2px);
+    }
     .status-msg { font-size: 13px; margin-top: 8px; color: var(--primary); font-weight: 600; }
     .error-msg { font-size: 13px; margin-top: 8px; color: var(--danger); font-weight: 600; }
     .hidden { display: none !important; }
@@ -306,7 +331,7 @@
         <button class="tab-btn" data-tab="driversPanel" type="button">Drivers</button>
         <button class="tab-btn" data-tab="pricingPanel" type="button">Fare Pricing</button>
         <button class="tab-btn" data-tab="voicePanel" type="button">Voice Calls (Metered)</button>
-        <button class="tab-btn" data-tab="usersPanel" type="button">Users</button>
+        <button class="tab-btn" data-tab="usersPanel" type="button">Riders &amp; Users</button>
       </div>
 
       <!-- Rides Panel -->
@@ -346,16 +371,19 @@
       <!-- Drivers Panel -->
       <section id="driversPanel" class="panel hidden">
         <div class="panel-head">
-          <h2>Driver Partners</h2>
+          <h2>Driver Partners &amp; KYC Face Scans</h2>
         </div>
         <div tabindex="0" role="region" aria-labelledby="driversCaption" class="table-wrapper">
           <table>
-            <caption id="driversCaption">Live driver online status, vehicles, and verification</caption>
+            <caption id="driversCaption">Live driver online status, face scan selfies, vehicle photos, and submitted documents</caption>
             <thead>
               <tr>
                 <th>Driver</th>
+                <th>Face Scan</th>
+                <th>Vehicle Photo</th>
                 <th>Status</th>
-                <th>Verified</th>
+                <th>KYC Score</th>
+                <th>Documents</th>
                 <th>Vehicle &amp; Plate</th>
                 <th>Phone</th>
                 <th>GPS</th>
@@ -514,18 +542,22 @@
       <!-- Users Panel -->
       <section id="usersPanel" class="panel hidden">
         <div class="panel-head">
-          <h2>Registered Users</h2>
+          <h2>Riders &amp; Users Activity</h2>
         </div>
         <div tabindex="0" role="region" aria-labelledby="usersCaption" class="table-wrapper">
           <table>
-            <caption id="usersCaption">Rider and driver accounts</caption>
+            <caption id="usersCaption">All rider and driver profiles with live ride history and spend</caption>
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Role</th>
                 <th>Phone</th>
                 <th>Tier</th>
-                <th>UID</th>
+                <th>Rides</th>
+                <th>Completed / Cancelled</th>
+                <th>Total Spend</th>
+                <th>Last Activity</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="usersTbody"></tbody>
@@ -534,6 +566,23 @@
       </section>
     </section>
   </main>
+
+  <dialog id="previewDialog" class="admin-modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+      <h3 id="previewTitle" style="margin:0;">Preview</h3>
+      <button id="closePreviewBtn" type="button" class="btn-outline btn-sm">Close</button>
+    </div>
+    <img id="previewImg" alt="Driver verification preview" style="max-width:100%;border-radius:12px;display:block;margin:0 auto;" />
+    <p id="previewMeta" style="font-size:13px;color:var(--muted);margin:10px 0 0;"></p>
+  </dialog>
+
+  <dialog id="activityDialog" class="admin-modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+      <h3 id="activityTitle" style="margin:0;">Rider Activity</h3>
+      <button id="closeActivityBtn" type="button" class="btn-outline btn-sm">Close</button>
+    </div>
+    <div id="activityBody" style="font-size:13px;"></div>
+  </dialog>
 
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
@@ -576,6 +625,93 @@
 
     let unsubscribers = [];
     let allRides = [];
+    let allUsers = [];
+
+    const previewDialog = document.getElementById('previewDialog');
+    const activityDialog = document.getElementById('activityDialog');
+    document.getElementById('closePreviewBtn').addEventListener('click', () => previewDialog.close());
+    document.getElementById('closeActivityBtn').addEventListener('click', () => activityDialog.close());
+
+    function openImagePreview(title, src, meta) {
+      document.getElementById('previewTitle').textContent = title;
+      document.getElementById('previewImg').src = src;
+      document.getElementById('previewMeta').textContent = meta || '';
+      previewDialog.showModal();
+    }
+
+    function openUserActivity(u) {
+      document.getElementById('activityTitle').textContent = `${u.name || 'User'} · Ride Activity`;
+      const body = document.getElementById('activityBody');
+      body.replaceChildren();
+      const userRides = allRides
+        .filter((r) => r.riderId === u.id || r.driverId === u.id)
+        .sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+      if (userRides.length === 0) {
+        const p = document.createElement('p');
+        p.style.color = 'var(--muted)';
+        p.textContent = 'No rides recorded yet for this account.';
+        body.appendChild(p);
+      } else {
+        for (const r of userRides) {
+          const card = document.createElement('div');
+          card.style.cssText = 'border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--bg);';
+          const top = document.createElement('div');
+          top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;font-weight:700;';
+          const routeSpan = document.createElement('span');
+          routeSpan.textContent = `${r.pickup || ''} → ${r.destination || ''}`;
+          const fareSpan = document.createElement('span');
+          fareSpan.textContent = ngn(r.fareNgn);
+          top.append(routeSpan, fareSpan);
+          const meta = document.createElement('div');
+          meta.style.cssText = 'font-size:12px;color:var(--muted);margin-top:4px;';
+          meta.textContent = `Status: ${r.status} · Role: ${r.riderId === u.id ? 'Rider' : 'Driver'} · ${r.tierId || 'economy'} · ${r.distanceKm ? r.distanceKm + ' km' : '—'}`;
+          card.append(top, meta);
+          body.appendChild(card);
+        }
+      }
+      activityDialog.showModal();
+    }
+
+    function renderUsers() {
+      const tbody = document.getElementById('usersTbody');
+      tbody.replaceChildren();
+      for (const u of allUsers) {
+        const userRides = allRides
+          .filter((r) => r.riderId === u.id || r.driverId === u.id)
+          .sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+        const completed = userRides.filter((r) => r.status === 'completed').length;
+        const cancelled = userRides.filter((r) => r.status === 'cancelled').length;
+        const spend = userRides
+          .filter((r) => r.status === 'completed')
+          .reduce((acc, r) => acc + (Number(r.fareNgn) || 0), 0);
+        const latest = userRides[0];
+
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.textContent = u.name || 'User';
+        tr.appendChild(th);
+        tr.appendChild(cell('Role', u.role || 'rider'));
+        tr.appendChild(cell('Phone', u.phone || '—'));
+        tr.appendChild(cell('Tier', u.accountTier || 'Personal'));
+        tr.appendChild(cell('Rides', String(userRides.length)));
+        tr.appendChild(cell('Done / Cancel', `${completed} / ${cancelled}`));
+        tr.appendChild(cell('Total Spend', ngn(spend)));
+        tr.appendChild(
+          cell('Last Activity', latest ? `${latest.status}: ${latest.pickup || ''} → ${latest.destination || ''}` : 'No rides yet'),
+        );
+
+        const actTd = document.createElement('td');
+        actTd.dataset.label = 'Actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-outline btn-sm';
+        btn.textContent = 'View Activity';
+        btn.onclick = () => openUserActivity(u);
+        actTd.appendChild(btn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      }
+    }
 
     const ngn = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
 
@@ -664,6 +800,7 @@
             .reduce((acc, r) => acc + (Number(r.fareNgn) || 0), 0);
           document.getElementById('kpiRevenue').textContent = ngn(rev);
           renderRides();
+          renderUsers();
         }),
       );
 
@@ -681,6 +818,44 @@
             th.textContent = d.name || 'Driver';
             tr.appendChild(th);
 
+            const faceTd = document.createElement('td');
+            faceTd.dataset.label = 'Face Scan';
+            if (d.selfieB64) {
+              const img = document.createElement('img');
+              img.className = 'thumb-img round';
+              const src = `data:image/jpeg;base64,${d.selfieB64}`;
+              img.src = src;
+              img.alt = `${d.name || 'Driver'} face scan`;
+              img.onclick = () => openImagePreview(
+                `${d.name || 'Driver'} · Face Scan`,
+                src,
+                `Status: ${d.faceScanStatus || 'verified'}${d.faceScanScore ? ' · Quality score: ' + Math.round(d.faceScanScore * 100) + '%' : ''}`,
+              );
+              faceTd.appendChild(img);
+            } else {
+              faceTd.textContent = 'No scan';
+            }
+            tr.appendChild(faceTd);
+
+            const vehTd = document.createElement('td');
+            vehTd.dataset.label = 'Vehicle Photo';
+            if (d.vehiclePhotoB64) {
+              const img = document.createElement('img');
+              img.className = 'thumb-img';
+              const src = `data:image/jpeg;base64,${d.vehiclePhotoB64}`;
+              img.src = src;
+              img.alt = `${d.vehicle || 'Vehicle'} photo`;
+              img.onclick = () => openImagePreview(
+                `${d.name || 'Driver'} · Vehicle Photo`,
+                src,
+                `${d.vehicle || ''} · ${d.plate || ''}`,
+              );
+              vehTd.appendChild(img);
+            } else {
+              vehTd.textContent = '—';
+            }
+            tr.appendChild(vehTd);
+
             const stTd = document.createElement('td');
             stTd.dataset.label = 'Status';
             const stPill = document.createElement('span');
@@ -689,7 +864,29 @@
             stTd.appendChild(stPill);
             tr.appendChild(stTd);
 
-            tr.appendChild(cell('Verified', d.verified ? 'Verified' : 'Pending'));
+            const scanTd = document.createElement('td');
+            scanTd.dataset.label = 'KYC Score';
+            const scanPill = document.createElement('span');
+            if (d.faceScanStatus === 'verified') {
+              scanPill.className = 'pill';
+              const pct = d.faceScanScore ? ` ${Math.round(d.faceScanScore * 100)}%` : '';
+              scanPill.textContent = `Scanned${pct}`;
+            } else if (d.faceScanStatus === 'rejected') {
+              scanPill.className = 'pill danger';
+              scanPill.textContent = 'Rejected';
+            } else {
+              scanPill.className = 'pill warn';
+              scanPill.textContent = d.verified ? 'Legacy' : 'Pending';
+            }
+            scanTd.appendChild(scanPill);
+            tr.appendChild(scanTd);
+
+            const docs = [
+              d.licenseDoc ? 'FRSC' : null,
+              d.ninDoc ? 'NIN' : null,
+              d.insuranceDoc ? 'Ins.' : null,
+            ].filter(Boolean);
+            tr.appendChild(cell('Documents', docs.length ? docs.join(' · ') : 'None'));
             tr.appendChild(cell('Vehicle & Plate', `${d.vehicle || ''} · ${d.plate || ''}`));
             tr.appendChild(cell('Phone', d.phone || '—'));
             tr.appendChild(
@@ -715,21 +912,9 @@
 
       unsubscribers.push(
         onSnapshot(collection(db, 'users'), (snap) => {
-          document.getElementById('kpiUsers').textContent = String(snap.size);
-          const tbody = document.getElementById('usersTbody');
-          tbody.replaceChildren();
-          for (const docSnap of snap.docs) {
-            const u = docSnap.data();
-            const tr = document.createElement('tr');
-            const th = document.createElement('th');
-            th.textContent = u.name || 'User';
-            tr.appendChild(th);
-            tr.appendChild(cell('Role', u.role || 'rider'));
-            tr.appendChild(cell('Phone', u.phone || '—'));
-            tr.appendChild(cell('Tier', u.accountTier || 'Personal'));
-            tr.appendChild(cell('UID', docSnap.id));
-            tbody.appendChild(tr);
-          }
+          allUsers = snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+          document.getElementById('kpiUsers').textContent = String(allUsers.length);
+          renderUsers();
         }),
       );
 

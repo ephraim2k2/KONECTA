@@ -475,6 +475,14 @@ class KonectaBackend {
     required bool online,
     double lat = 9.0765,
     double lng = 7.4892,
+    String? selfieB64,
+    String? vehiclePhotoB64,
+    String? faceScanStatus,
+    double? faceScanScore,
+    bool recordFaceScanTime = false,
+    String? licenseDoc,
+    String? ninDoc,
+    String? insuranceDoc,
   }) async {
     if (!_initialized) return;
     final cleanName = name.trim().isEmpty ? 'KONECTA Driver' : name.trim();
@@ -488,7 +496,7 @@ class KonectaBackend {
     );
     if (user == null) return;
     try {
-      await _db!.collection('drivers').doc(user.uid).set({
+      final payload = <String, dynamic>{
         'uid': user.uid,
         'name': cleanName,
         'phone': cleanPhone,
@@ -501,7 +509,50 @@ class KonectaBackend {
         'verified': true,
         'rating': 4.9,
         'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+      if (selfieB64 != null &&
+          selfieB64.isNotEmpty &&
+          selfieB64.length <= 290000) {
+        payload['selfieB64'] = selfieB64;
+      }
+      if (vehiclePhotoB64 != null &&
+          vehiclePhotoB64.isNotEmpty &&
+          vehiclePhotoB64.length <= 290000) {
+        payload['vehiclePhotoB64'] = vehiclePhotoB64;
+      }
+      if (faceScanStatus != null &&
+          (faceScanStatus == 'pending' ||
+              faceScanStatus == 'verified' ||
+              faceScanStatus == 'rejected')) {
+        payload['faceScanStatus'] = faceScanStatus;
+      }
+      if (faceScanScore != null) {
+        payload['faceScanScore'] = double.parse(
+          faceScanScore.clamp(0.0, 1.0).toStringAsFixed(2),
+        );
+      }
+      if (recordFaceScanTime) {
+        payload['faceScanAt'] = FieldValue.serverTimestamp();
+      }
+      if (licenseDoc != null && licenseDoc.trim().isNotEmpty) {
+        payload['licenseDoc'] = licenseDoc.trim().length > 200
+            ? licenseDoc.trim().substring(0, 200)
+            : licenseDoc.trim();
+      }
+      if (ninDoc != null && ninDoc.trim().isNotEmpty) {
+        payload['ninDoc'] = ninDoc.trim().length > 200
+            ? ninDoc.trim().substring(0, 200)
+            : ninDoc.trim();
+      }
+      if (insuranceDoc != null && insuranceDoc.trim().isNotEmpty) {
+        payload['insuranceDoc'] = insuranceDoc.trim().length > 200
+            ? insuranceDoc.trim().substring(0, 200)
+            : insuranceDoc.trim();
+      }
+      await _db!.collection('drivers').doc(user.uid).set(
+            payload,
+            SetOptions(merge: true),
+          );
     } catch (_) {}
   }
 

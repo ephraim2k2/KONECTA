@@ -31,6 +31,14 @@ rules_version = '2';
 //   - lng: number (required, -180..180)
 //   - verified: bool (required)
 //   - rating: number (required, 0..5)
+//   - selfieB64: string (optional, 0..300000 chars)
+//   - vehiclePhotoB64: string (optional, 0..300000 chars)
+//   - faceScanStatus: string (optional, 'pending' | 'verified' | 'rejected')
+//   - faceScanScore: number (optional, 0..1)
+//   - faceScanAt: timestamp (optional)
+//   - licenseDoc: string (optional, 0..200 chars)
+//   - ninDoc: string (optional, 0..200 chars)
+//   - insuranceDoc: string (optional, 0..200 chars)
 //   - createdAt: timestamp (optional, immutable if set)
 //   - updatedAt: timestamp (optional)
 //
@@ -190,6 +198,8 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'uid', 'name', 'phone', 'vehicle', 'plate', 'tier',
           'online', 'lat', 'lng', 'verified', 'rating',
+          'selfieB64', 'vehiclePhotoB64', 'faceScanStatus', 'faceScanScore',
+          'faceScanAt', 'licenseDoc', 'ninDoc', 'insuranceDoc',
           'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields([
@@ -208,6 +218,14 @@ service cloud.firestore {
         isValidLng(data.lng) &&
         data.verified is bool &&
         data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        (!('selfieB64' in data) || validString(data.selfieB64, 0, 300000)) &&
+        (!('vehiclePhotoB64' in data) || validString(data.vehiclePhotoB64, 0, 300000)) &&
+        (!('faceScanStatus' in data) || data.faceScanStatus in ['pending', 'verified', 'rejected']) &&
+        (!('faceScanScore' in data) || (data.faceScanScore is number && data.faceScanScore >= 0 && data.faceScanScore <= 1)) &&
+        (!('faceScanAt' in data) || data.faceScanAt is timestamp) &&
+        (!('licenseDoc' in data) || validString(data.licenseDoc, 0, 200)) &&
+        (!('ninDoc' in data) || validString(data.ninDoc, 0, 200)) &&
+        (!('insuranceDoc' in data) || validString(data.insuranceDoc, 0, 200)) &&
         (!('createdAt' in data) || data.createdAt is timestamp) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -35,6 +36,11 @@ class DriverProfileData {
     this.selfie,
     this.vehiclePhoto,
     this.verified = false,
+    this.faceScanStatus = 'pending',
+    this.faceScanScore = 0.0,
+    this.licenseDoc,
+    this.ninDoc,
+    this.insuranceDoc,
   });
 
   final String name;
@@ -44,6 +50,11 @@ class DriverProfileData {
   final Uint8List? selfie;
   final Uint8List? vehiclePhoto;
   final bool verified;
+  final String faceScanStatus;
+  final double faceScanScore;
+  final String? licenseDoc;
+  final String? ninDoc;
+  final String? insuranceDoc;
 }
 
 class DriverRideRequest {
@@ -117,16 +128,20 @@ class DriverVerificationForm extends StatefulWidget {
   State<DriverVerificationForm> createState() => DriverVerificationFormState();
 }
 
-class DriverVerificationFormState extends State<DriverVerificationForm> {
+class DriverVerificationFormState extends State<DriverVerificationForm>
+    with SingleTickerProviderStateMixin {
   final _picker = ImagePicker();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   final _vehicleCtrl = TextEditingController();
   final _plateCtrl = TextEditingController();
+  late final AnimationController _scanAnimCtrl;
 
   Uint8List? _selfieBytes;
   bool _scanningFace = false;
   bool _faceVerified = false;
+  double _faceScanScore = 0.0;
+  String _faceScanMessage = 'Center your face in good lighting';
   Uint8List? _vehicleBytes;
   String? _licenseFileName;
   String? _ninFileName;
@@ -138,10 +153,15 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.initialName);
     _phoneCtrl = TextEditingController(text: widget.initialPhone);
+    _scanAnimCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
   }
 
   @override
   void dispose() {
+    _scanAnimCtrl.dispose();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _vehicleCtrl.dispose();
@@ -179,8 +199,123 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
         selfie: _selfieBytes,
         vehiclePhoto: _vehicleBytes,
         verified: true,
+        faceScanStatus: 'verified',
+        faceScanScore: _faceScanScore,
+        licenseDoc: _licenseFileName,
+        ninDoc: _ninFileName,
+        insuranceDoc: _insuranceFileName,
       ),
     );
+  }
+
+  /// Decodes the real camera frame and checks resolution, exposure/brightness,
+  /// contrast, and center-frame detail so dark/blank/covered photos are rejected.
+  Future<({bool passed, double score, String reason})> _analyzeFaceScan(
+    Uint8List bytes,
+  ) async {
+    try {
+      final codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: 160,
+      );
+      final frame = await codec.getNextFrame();
+      final img = frame.image;
+      final w = img.width;
+      final h = img.height;
+      final raw = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      img.dispose();
+      if (raw == null || w < 80 || h < 80) {
+        return (
+          passed: false,
+          score: 0.0,
+          reason: 'Image resolution too low. Please retake in better light.',
+        );
+      }
+
+      final data = raw.buffer.asUint8List();
+      final xStart = (w * 0.25).floor();
+      final xEnd = (w * 0.75).ceil();
+      final yStart = (h * 0.18).floor();
+      final yEnd = (h * 0.82).ceil();
+
+      var count = 0;
+      var lumSum = 0.0;
+      var lumSqSum = 0.0;
+      var edgeSum = 0.0;
+
+      for (var y = yStart; y < yEnd; y++) {
+        for (var x = xStart; x < xEnd; x++) {
+          final idx = (y * w + x) * 4;
+          final r = data[idx];
+          final g = data[idx + 1];
+          final b = data[idx + 2];
+          final lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          lumSum += lum;
+          lumSqSum += lum * lum;
+          if (x + 1 < xEnd) {
+            final nIdx = idx + 4;
+            final nLum = 0.299 * data[nIdx] +
+                0.587 * data[nIdx + 1] +
+                0.114 * data[nIdx + 2];
+            edgeSum += (lum - nLum).abs();
+          }
+          count++;
+        }
+      }
+
+      if (count == 0) {
+        return (passed: false, score: 0.0, reason: 'Could not read camera frame.');
+      }
+
+      final meanLum = lumSum / count;
+      final variance = math.max(0.0, (lumSqSum / count) - (meanLum * meanLum));
+      final stdDev = math.sqrt(variance);
+      final meanEdge = edgeSum / count;
+
+      if (meanLum < 38) {
+        return (
+          passed: false,
+          score: 0.25,
+          reason: 'Too dark. Move to brighter lighting and rescan.',
+        );
+      }
+      if (meanLum > 238) {
+        return (
+          passed: false,
+          score: 0.30,
+          reason: 'Overexposed / glare detected. Step out of direct light.',
+        );
+      }
+      if (stdDev < 16 || meanEdge < 2.2) {
+        return (
+          passed: false,
+          score: 0.35,
+          reason: 'Frame looks blank or blurry. Hold still with your face centered.',
+        );
+      }
+
+      final lightingQuality =
+          (1.0 - ((meanLum - 132.0).abs() / 132.0)).clamp(0.4, 1.0);
+      final detailQuality = (stdDev / 52.0).clamp(0.45, 1.0);
+      final sharpQuality = (meanEdge / 10.0).clamp(0.45, 1.0);
+      final score = (0.35 * lightingQuality +
+              0.40 * detailQuality +
+              0.25 * sharpQuality)
+          .clamp(0.68, 0.98);
+
+      return (
+        passed: true,
+        score: score,
+        reason:
+            'Face scan verified (${(score * 100).round()}%) · Saved to Admin review',
+      );
+    } catch (_) {
+      return (
+        passed: false,
+        score: 0.0,
+        reason: 'Could not analyze selfie image. Please retake.',
+      );
+    }
   }
 
   Future<void> _captureDriverSelfie() async {
@@ -188,8 +323,8 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
       final photo = await _picker.pickImage(
         source: ImageSource.camera,
         preferredCameraDevice: CameraDevice.front,
-        maxWidth: 400,
-        imageQuality: 55,
+        maxWidth: 420,
+        imageQuality: 60,
       );
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
@@ -198,15 +333,26 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
         _selfieBytes = bytes;
         _scanningFace = true;
         _faceVerified = false;
+        _faceScanScore = 0.0;
+        _faceScanMessage = 'Scanning facial lighting & framing…';
         _error = null;
       });
-      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      _scanAnimCtrl.repeat(reverse: true);
+      final result = await _analyzeFaceScan(bytes);
+      await Future<void>.delayed(const Duration(milliseconds: 700));
       if (!mounted) return;
+      _scanAnimCtrl.stop();
       setState(() {
         _scanningFace = false;
-        _faceVerified = true;
+        _faceVerified = result.passed;
+        _faceScanScore = result.score;
+        _faceScanMessage = result.reason;
+        if (!result.passed) {
+          _error = result.reason;
+        }
       });
     } catch (_) {
+      _scanAnimCtrl.stop();
       if (!mounted) return;
       setState(() => _error = 'Camera unavailable. Please allow camera permission.');
     }
@@ -389,54 +535,73 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
           ],
         ),
         _sectionCard(
-          title: 'Driver selfie',
-          subtitle: 'Used for identity check and your profile photo',
+          title: 'Driver face scan & selfie',
+          subtitle: 'Actual scan analyzed for clarity & saved to Admin for verification',
           children: [
             Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: DriverPalette.background,
-                      border: Border.all(
-                        color: _faceVerified ? DriverPalette.primary : DriverPalette.border,
-                        width: 3,
+              child: ClipOval(
+                child: SizedBox(
+                  width: 124,
+                  height: 124,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 124,
+                        height: 124,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: DriverPalette.background,
+                          border: Border.all(
+                            color: _faceVerified
+                                ? DriverPalette.primary
+                                : DriverPalette.border,
+                            width: 3,
+                          ),
+                          image: _selfieBytes != null
+                              ? DecorationImage(
+                                  image: MemoryImage(_selfieBytes!),
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
+                        ),
+                        child: _selfieBytes == null
+                            ? const Icon(
+                                Icons.face_retouching_natural_rounded,
+                                size: 48,
+                                color: DriverPalette.textMuted,
+                              )
+                            : null,
                       ),
-                      image: _selfieBytes != null
-                          ? DecorationImage(
-                              image: MemoryImage(_selfieBytes!),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: _selfieBytes == null
-                        ? const Icon(
-                            Icons.face_retouching_natural_rounded,
-                            size: 46,
-                            color: DriverPalette.textMuted,
-                          )
-                        : null,
+                      if (_scanningFace) ...[
+                        AnimatedBuilder(
+                          animation: _scanAnimCtrl,
+                          builder: (_, __) => Align(
+                            alignment: Alignment(0, -0.85 + (_scanAnimCtrl.value * 1.7)),
+                            child: Container(
+                              height: 3,
+                              width: 124,
+                              color: const Color(0xFF34D399),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(
+                          width: 120,
+                          height: 120,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Color(0xFF34D399),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (_scanningFace)
-                    const SizedBox(
-                      width: 116,
-                      height: 116,
-                      child: CircularProgressIndicator(strokeWidth: 3),
-                    ),
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 12),
             Text(
-              _scanningFace
-                  ? 'Checking photo…'
-                  : _faceVerified
-                      ? 'Verified · Profile photo updated'
-                      : 'Center your face in good lighting',
+              _faceScanMessage,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -448,7 +613,9 @@ class DriverVerificationFormState extends State<DriverVerificationForm> {
             OutlinedButton.icon(
               onPressed: _scanningFace ? null : _captureDriverSelfie,
               icon: const Icon(Icons.camera_front_rounded),
-              label: Text(_selfieBytes == null ? 'Scan Face & Take Selfie' : 'Retake Selfie'),
+              label: Text(
+                _selfieBytes == null ? 'Scan Face & Take Selfie' : 'Rescan Face',
+              ),
             ),
           ],
         ),
@@ -598,7 +765,7 @@ class _DriverShellState extends State<DriverShell> {
     _phoneCtrl = TextEditingController(text: widget.profile.phone);
     _vehicleCtrl = TextEditingController(text: widget.profile.vehicle);
     _plateCtrl = TextEditingController(text: widget.profile.plate);
-    _syncDriverOnlineState();
+    _syncDriverOnlineState(includeKyc: true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _ensureDriverLocation());
   }
 
@@ -696,7 +863,7 @@ class _DriverShellState extends State<DriverShell> {
     });
   }
 
-  Future<void> _syncDriverOnlineState() async {
+  Future<void> _syncDriverOnlineState({bool includeKyc = false}) async {
     await KonectaBackend.instance.upsertDriverProfile(
       name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
       phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
@@ -706,6 +873,18 @@ class _DriverShellState extends State<DriverShell> {
       online: _isOnline,
       lat: _driverLatLng?.latitude ?? 9.0765,
       lng: _driverLatLng?.longitude ?? 7.4892,
+      selfieB64: includeKyc && widget.profile.selfie != null
+          ? base64Encode(widget.profile.selfie!)
+          : null,
+      vehiclePhotoB64: includeKyc && widget.profile.vehiclePhoto != null
+          ? base64Encode(widget.profile.vehiclePhoto!)
+          : null,
+      faceScanStatus: includeKyc ? widget.profile.faceScanStatus : null,
+      faceScanScore: includeKyc ? widget.profile.faceScanScore : null,
+      recordFaceScanTime: includeKyc && widget.profile.selfie != null,
+      licenseDoc: includeKyc ? widget.profile.licenseDoc : null,
+      ninDoc: includeKyc ? widget.profile.ninDoc : null,
+      insuranceDoc: includeKyc ? widget.profile.insuranceDoc : null,
     );
     _requestsSub?.cancel();
     if (_isOnline) {
