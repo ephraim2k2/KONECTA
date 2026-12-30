@@ -1047,6 +1047,8 @@ class _KonectaShellState extends State<KonectaShell> {
   StreamSubscription<AbujaPricingConfig>? _pricingSub;
   List<OnlineDriverLocation> _onlineDrivers = const [];
   StreamSubscription<List<OnlineDriverLocation>>? _onlineDriversSub;
+  OnlineDriverLocation? _assignedDriverLiveLoc;
+  StreamSubscription<OnlineDriverLocation?>? _assignedDriverLocSub;
 
   final List<ActivityItem> _activity = [];
   final List<Map<String, String>> _contacts = [
@@ -1097,6 +1099,7 @@ class _KonectaShellState extends State<KonectaShell> {
     dismissInAppChatNotification();
     _pricingSub?.cancel();
     _onlineDriversSub?.cancel();
+    _assignedDriverLocSub?.cancel();
     _pickupController.dispose();
     _destController.dispose();
     _profileNameController.dispose();
@@ -1148,17 +1151,49 @@ class _KonectaShellState extends State<KonectaShell> {
     return _pricingConfig.calculateFare(_selectedTierId, _estimateDistanceKm());
   }
 
+  List<OnlineDriverLocation> get _visibleMapDrivers {
+    final anchor = _userLatLng;
+    final filtered = anchor == null
+        ? List<OnlineDriverLocation>.from(_onlineDrivers)
+        : _onlineDrivers
+            .where(
+              (d) =>
+                  KonectaDispatch.haversineKm(
+                    anchor.latitude,
+                    anchor.longitude,
+                    d.lat,
+                    d.lng,
+                  ) <=
+                  25.0,
+            )
+            .take(25)
+            .toList();
+    final assigned = _assignedDriverLiveLoc;
+    if (assigned != null) {
+      filtered.removeWhere((d) => d.uid == assigned.uid);
+      filtered.insert(0, assigned);
+    }
+    return filtered;
+  }
+
   String _driverEtaLabel() {
     if (_assignedRideStatus == 'arriving') {
       return 'Driver has arrived at pickup';
     }
     LatLng? driverPos;
-    final driverId = _assignedDriverId;
-    if (driverId != null) {
-      for (final d in _onlineDrivers) {
-        if (d.uid == driverId) {
-          driverPos = LatLng(d.lat, d.lng);
-          break;
+    if (_assignedDriverLiveLoc != null) {
+      driverPos = LatLng(
+        _assignedDriverLiveLoc!.lat,
+        _assignedDriverLiveLoc!.lng,
+      );
+    } else {
+      final driverId = _assignedDriverId;
+      if (driverId != null) {
+        for (final d in _onlineDrivers) {
+          if (d.uid == driverId) {
+            driverPos = LatLng(d.lat, d.lng);
+            break;
+          }
         }
       }
     }
@@ -1209,6 +1244,10 @@ class _KonectaShellState extends State<KonectaShell> {
   }
 
   Future<void> _createLiveRideRequest(int fareNgn) async {
+    final pickupPt = _userLatLng ?? const LatLng(9.0765, 7.4892);
+    final destPt = _resolveDestinationPoint();
+    final distKm = _estimateDistanceKm();
+    final estMins = _pricingConfig.fareBreakdown(_selectedTierId, distKm).minutes;
     final rideId = await KonectaBackend.instance.createRideRequest(
       riderName: _profileNameController.text.trim().isEmpty
           ? widget.initialName
@@ -1223,8 +1262,13 @@ class _KonectaShellState extends State<KonectaShell> {
       tierId: _selectedTierId,
       fareNgn: fareNgn,
       recommendedFareNgn: _recommendedFare(),
-      distanceKm: _estimateDistanceKm(),
+      distanceKm: distKm,
       paymentMethod: _paymentMethod,
+      pickupLat: pickupPt.latitude,
+      pickupLng: pickupPt.longitude,
+      destLat: destPt.latitude,
+      destLng: destPt.longitude,
+      etaMinutes: estMins,
     );
     if (!mounted) return;
     if (rideId == null) {
@@ -1250,6 +1294,7 @@ class _KonectaShellState extends State<KonectaShell> {
           ride.status == 'arriving' ||
           ride.status == 'in_progress') {
         final justAccepted = !_driverAccepted;
+        final prevDriverId = _assignedDriverId;
         setState(() {
           _driverAccepted = true;
           _assignedRideStatus = ride.status;
@@ -1275,29 +1320,41 @@ class _KonectaShellState extends State<KonectaShell> {
               ? base64Decode(ride.driverVehicleB64!)
               : null;
         });
+        if (ride.driverId != null && ride.driverId != prevDriverId) {
+          _assignedDriverLocSub?.cancel();
+          _assignedDriverLocSub = KonectaBackend.instance
+              .streamDriverLocation(ride.driverId!)
+              .listen((loc) {
+                if (mounted) setState(() => _assignedDriverLiveLoc = loc);
+              });
+        }
         if (justAccepted) {
           _showToast('$_assignedDriverName accepted your ride');
         }
       } else if (ride.status == 'completed') {
         _rideMessageSub?.cancel();
+        _assignedDriverLocSub?.cancel();
         dismissInAppChatNotification();
         setState(() {
           _locatingDriver = false;
           _driverAccepted = false;
           _activeRideId = null;
           _assignedDriverId = null;
+          _assignedDriverLiveLoc = null;
           _assignedRideStatus = 'requested';
           _unreadDriverMessages = 0;
         });
         _showToast('Trip completed! Thank you for riding with KONECTA.');
       } else if (ride.status == 'cancelled') {
         _rideMessageSub?.cancel();
+        _assignedDriverLocSub?.cancel();
         dismissInAppChatNotification();
         setState(() {
           _locatingDriver = false;
           _driverAccepted = false;
           _activeRideId = null;
           _assignedDriverId = null;
+          _assignedDriverLiveLoc = null;
           _assignedRideStatus = 'requested';
           _unreadDriverMessages = 0;
         });
@@ -2283,7 +2340,7 @@ class _KonectaShellState extends State<KonectaShell> {
           driverAccepted: _driverAccepted,
           etaLabel: _driverAccepted ? _driverEtaLabel() : null,
           userPoint: _userLatLng,
-          onlineDrivers: _onlineDrivers,
+          onlineDrivers: _visibleMapDrivers,
           onSelectDestination: (district) {
             setState(() => _destController.text = district);
             _showToast('Destination set to $district');
@@ -2740,11 +2797,14 @@ class _KonectaShellState extends State<KonectaShell> {
                         _rideSub?.cancel();
                         _incomingCallSub?.cancel();
                         _rideMessageSub?.cancel();
+                        _assignedDriverLocSub?.cancel();
                         dismissInAppChatNotification();
                         setState(() {
                           _locatingDriver = false;
                           _driverAccepted = false;
                           _activeRideId = null;
+                          _assignedDriverId = null;
+                          _assignedDriverLiveLoc = null;
                           _unreadDriverMessages = 0;
                         });
                       },
@@ -2768,7 +2828,7 @@ class _KonectaShellState extends State<KonectaShell> {
           driverAccepted: _driverAccepted,
           etaLabel: _driverAccepted ? _driverEtaLabel() : null,
           userPoint: _userLatLng,
-          onlineDrivers: _onlineDrivers,
+          onlineDrivers: _visibleMapDrivers,
           onSelectDestination: (district) {
             setState(() => _destController.text = district);
             _showToast('Destination set to $district');

@@ -558,6 +558,9 @@ class _DriverShellState extends State<DriverShell> {
   String? _shownIncomingCallId;
   LatLng? _driverLatLng;
   StreamSubscription<Position>? _positionSub;
+  DateTime? _lastGpsWriteAt;
+  final Set<String> _declinedRideIds = <String>{};
+  List<RideDoc> _latestRequestedRides = const [];
   int _tripStage = 0;
   int _todayEarnings = 14200;
   final List<DriverCompletedTrip> _history = [
@@ -603,6 +606,7 @@ class _DriverShellState extends State<DriverShell> {
     final pos = await requireLocationAccess(context);
     if (!mounted || pos == null) return;
     setState(() => _driverLatLng = pos);
+    _lastGpsWriteAt = DateTime.now();
     await KonectaBackend.instance.upsertDriverProfile(
       name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
       phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
@@ -613,16 +617,22 @@ class _DriverShellState extends State<DriverShell> {
       lat: pos.latitude,
       lng: pos.longitude,
     );
+    _refreshTopIncomingRequest();
     await _positionSub?.cancel();
     _positionSub = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 25,
+        distanceFilter: 50,
       ),
     ).listen((p) {
       if (!mounted) return;
       setState(() => _driverLatLng = LatLng(p.latitude, p.longitude));
-      if (_isOnline) {
+      _refreshTopIncomingRequest();
+      final now = DateTime.now();
+      final shouldWrite = _lastGpsWriteAt == null ||
+          now.difference(_lastGpsWriteAt!) >= const Duration(seconds: 15);
+      if (_isOnline && shouldWrite) {
+        _lastGpsWriteAt = now;
         KonectaBackend.instance.upsertDriverProfile(
           name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
           phone: _phoneCtrl.text.trim().isEmpty ? widget.profile.phone : _phoneCtrl.text.trim(),
@@ -637,6 +647,55 @@ class _DriverShellState extends State<DriverShell> {
     });
   }
 
+  void _refreshTopIncomingRequest() {
+    if (!mounted || _activeTrip != null) return;
+    final ranked = KonectaDispatch.rankNearbyRequests(
+      requests: _latestRequestedRides,
+      declinedIds: _declinedRideIds,
+      driverLat: _driverLatLng?.latitude,
+      driverLng: _driverLatLng?.longitude,
+      maxRadiusKm: 12.0,
+    );
+    if (ranked.isEmpty) {
+      if (_incomingRequest != null || _incomingRideDocId != null) {
+        setState(() {
+          _incomingRequest = null;
+          _incomingRideDocId = null;
+        });
+      }
+      return;
+    }
+    final r = ranked.first;
+    var pickupEta = 4;
+    if (_driverLatLng != null && r.pickupLat != null && r.pickupLng != null) {
+      final straightKm = KonectaDispatch.haversineKm(
+        _driverLatLng!.latitude,
+        _driverLatLng!.longitude,
+        r.pickupLat!,
+        r.pickupLng!,
+      );
+      pickupEta = KonectaDispatch.pickupEtaMinutes(straightKm);
+    }
+    final tripKm = r.distanceKm ?? 5.0;
+    setState(() {
+      _incomingRideDocId = r.id;
+      _incomingPassengerPhone =
+          r.riderPhone.isNotEmpty ? r.riderPhone : '+2348035550192';
+      _incomingRequest = DriverRideRequest(
+        id: r.id,
+        passengerName: r.riderName,
+        rating: '4.9',
+        tripsCount: 18,
+        pickup: r.pickup,
+        destination: r.destination,
+        distanceKm: double.parse(tripKm.toStringAsFixed(1)),
+        etaMins: pickupEta,
+        fareNgn: r.fareNgn,
+        paymentMethod: r.paymentMethod,
+      );
+    });
+  }
+
   Future<void> _syncDriverOnlineState() async {
     await KonectaBackend.instance.upsertDriverProfile(
       name: _nameCtrl.text.trim().isEmpty ? widget.profile.name : _nameCtrl.text.trim(),
@@ -645,28 +704,21 @@ class _DriverShellState extends State<DriverShell> {
       plate: _plateCtrl.text.trim().isEmpty ? widget.profile.plate : _plateCtrl.text.trim(),
       tier: 'comfort',
       online: _isOnline,
+      lat: _driverLatLng?.latitude ?? 9.0765,
+      lng: _driverLatLng?.longitude ?? 7.4892,
     );
     _requestsSub?.cancel();
     if (_isOnline) {
       _requestsSub = KonectaBackend.instance.streamIncomingRequests().listen((rides) {
-        if (!mounted || _activeTrip != null || rides.isEmpty) return;
-        final r = rides.first;
-        setState(() {
-          _incomingRideDocId = r.id;
-          _incomingPassengerPhone = r.riderPhone.isNotEmpty ? r.riderPhone : '+2348035550192';
-          _incomingRequest = DriverRideRequest(
-            id: r.id,
-            passengerName: r.riderName,
-            rating: '4.9',
-            tripsCount: 18,
-            pickup: r.pickup,
-            destination: r.destination,
-            distanceKm: 6.2,
-            etaMins: 4,
-            fareNgn: r.fareNgn,
-            paymentMethod: r.paymentMethod,
-          );
-        });
+        if (!mounted) return;
+        _latestRequestedRides = rides;
+        _refreshTopIncomingRequest();
+      });
+    } else {
+      setState(() {
+        _latestRequestedRides = const [];
+        _incomingRequest = null;
+        _incomingRideDocId = null;
       });
     }
   }
@@ -1365,8 +1417,11 @@ class _DriverShellState extends State<DriverShell> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () {
-                    setState(() => _incomingRequest = null);
-                    _toast('Request declined');
+                    if (_incomingRideDocId != null) {
+                      _declinedRideIds.add(_incomingRideDocId!);
+                    }
+                    _refreshTopIncomingRequest();
+                    _toast('Request skipped');
                   },
                   child: const Text('Decline'),
                 ),
@@ -1392,7 +1447,13 @@ class _DriverShellState extends State<DriverShell> {
                     );
                     if (!mounted) return;
                     if (!ok) {
-                      _toast('Could not accept ride. Check connection.');
+                      if (KonectaBackend.instance.lastError == 'already_taken') {
+                        _declinedRideIds.add(docId);
+                        _refreshTopIncomingRequest();
+                        _toast('Another nearby driver just accepted that ride.');
+                      } else {
+                        _toast('Could not accept ride. Check connection.');
+                      }
                       return;
                     }
                     _listenForPassengerCall(docId, req);

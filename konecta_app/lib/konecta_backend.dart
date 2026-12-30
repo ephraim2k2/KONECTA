@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -177,6 +178,12 @@ class RideDoc {
     this.driverPlate,
     this.driverSelfieB64,
     this.driverVehicleB64,
+    this.pickupLat,
+    this.pickupLng,
+    this.destLat,
+    this.destLng,
+    this.distanceKm,
+    this.etaMinutes,
     this.createdAt,
   });
 
@@ -197,6 +204,12 @@ class RideDoc {
   final String? driverPlate;
   final String? driverSelfieB64;
   final String? driverVehicleB64;
+  final double? pickupLat;
+  final double? pickupLng;
+  final double? destLat;
+  final double? destLng;
+  final double? distanceKm;
+  final int? etaMinutes;
   final DateTime? createdAt;
 
   factory RideDoc.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -219,10 +232,82 @@ class RideDoc {
       driverPlate: d['driverPlate'] as String?,
       driverSelfieB64: d['driverSelfieB64'] as String?,
       driverVehicleB64: d['driverVehicleB64'] as String?,
+      pickupLat: (d['pickupLat'] as num?)?.toDouble(),
+      pickupLng: (d['pickupLng'] as num?)?.toDouble(),
+      destLat: (d['destLat'] as num?)?.toDouble(),
+      destLng: (d['destLng'] as num?)?.toDouble(),
+      distanceKm: (d['distanceKm'] as num?)?.toDouble(),
+      etaMinutes: (d['etaMinutes'] as num?)?.toInt(),
       createdAt: d['createdAt'] is Timestamp
           ? (d['createdAt'] as Timestamp).toDate()
           : null,
     );
+  }
+}
+
+/// Proximity dispatch & Haversine filtering for multi-hundred driver fleets.
+class KonectaDispatch {
+  static const double defaultDispatchRadiusKm = 12.0;
+
+  static double haversineKm(
+    double lat1,
+    double lng1,
+    double lat2,
+    double lng2,
+  ) {
+    const earthRadiusKm = 6371.0;
+    final dLat = (lat2 - lat1) * (math.pi / 180.0);
+    final dLng = (lng2 - lng1) * (math.pi / 180.0);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * (math.pi / 180.0)) *
+            math.cos(lat2 * (math.pi / 180.0)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  static int pickupEtaMinutes(double straightLineKm) {
+    final roadKm = (straightLineKm * 1.25).clamp(0.2, 350.0);
+    return ((roadKm / 30.0) * 60.0).round().clamp(1, 120);
+  }
+
+  /// Filters `requested` rides to those not declined by the driver and within
+  /// `maxRadiusKm` of the driver's live GPS, sorted closest-pickup-first.
+  static List<RideDoc> rankNearbyRequests({
+    required List<RideDoc> requests,
+    required Set<String> declinedIds,
+    double? driverLat,
+    double? driverLng,
+    double maxRadiusKm = defaultDispatchRadiusKm,
+  }) {
+    final candidates = <({RideDoc ride, double distKm})>[];
+    for (final r in requests) {
+      if (r.status != 'requested' || declinedIds.contains(r.id)) continue;
+      if (driverLat != null &&
+          driverLng != null &&
+          r.pickupLat != null &&
+          r.pickupLng != null) {
+        final dist = haversineKm(
+          driverLat,
+          driverLng,
+          r.pickupLat!,
+          r.pickupLng!,
+        );
+        if (dist > maxRadiusKm) continue;
+        candidates.add((ride: r, distKm: dist));
+      } else {
+        candidates.add((ride: r, distKm: 9999.0));
+      }
+    }
+
+    candidates.sort((a, b) {
+      final cmp = a.distKm.compareTo(b.distKm);
+      if (cmp != 0) return cmp;
+      return (b.ride.createdAt ?? DateTime(0))
+          .compareTo(a.ride.createdAt ?? DateTime(0));
+    });
+    return candidates.map((c) => c.ride).toList();
   }
 }
 
@@ -420,13 +505,26 @@ class KonectaBackend {
     } catch (_) {}
   }
 
-  Stream<List<OnlineDriverLocation>> streamOnlineDrivers() {
+  /// Streams up to `limit` online drivers to avoid N*M read fan-out at 500+ drivers.
+  Stream<List<OnlineDriverLocation>> streamOnlineDrivers({int limit = 30}) {
     if (!_initialized) return const Stream<List<OnlineDriverLocation>>.empty();
     return _db!
         .collection('drivers')
         .where('online', isEqualTo: true)
+        .limit(limit)
         .snapshots()
         .map((snap) => snap.docs.map(OnlineDriverLocation.fromFirestore).toList());
+  }
+
+  /// Dedicated 1-document stream for the Rider's assigned driver during an active trip.
+  Stream<OnlineDriverLocation?> streamDriverLocation(String driverUid) {
+    if (!_initialized || driverUid.trim().isEmpty) {
+      return const Stream<OnlineDriverLocation?>.empty();
+    }
+    return _db!.collection('drivers').doc(driverUid).snapshots().map((snap) {
+      if (!snap.exists) return null;
+      return OnlineDriverLocation.fromFirestore(snap);
+    });
   }
 
   Stream<AbujaPricingConfig> streamPricingConfig() {
@@ -446,6 +544,11 @@ class KonectaBackend {
     required int recommendedFareNgn,
     required double distanceKm,
     required String paymentMethod,
+    double? pickupLat,
+    double? pickupLng,
+    double? destLat,
+    double? destLng,
+    int? etaMinutes,
   }) async {
     if (!_initialized) return null;
     final cleanName = riderName.trim().isEmpty ? 'KONECTA Rider' : riderName.trim();
@@ -457,7 +560,7 @@ class KonectaBackend {
         role: 'rider',
       );
       if (user == null) return null;
-      final doc = await _db!.collection('rides').add({
+      final payload = <String, dynamic>{
         'riderId': user.uid,
         'riderName': cleanName,
         'riderPhone': cleanPhone,
@@ -472,7 +575,19 @@ class KonectaBackend {
         'status': 'requested',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      if (pickupLat != null && pickupLng != null) {
+        payload['pickupLat'] = pickupLat;
+        payload['pickupLng'] = pickupLng;
+      }
+      if (destLat != null && destLng != null) {
+        payload['destLat'] = destLat;
+        payload['destLng'] = destLng;
+      }
+      if (etaMinutes != null && etaMinutes >= 0 && etaMinutes <= 1440) {
+        payload['etaMinutes'] = etaMinutes;
+      }
+      final doc = await _db!.collection('rides').add(payload);
       return doc.id;
     } catch (e) {
       lastError = e.toString();
@@ -488,11 +603,12 @@ class KonectaBackend {
     });
   }
 
-  Stream<List<RideDoc>> streamIncomingRequests() {
+  Stream<List<RideDoc>> streamIncomingRequests({int limit = 40}) {
     if (!_initialized) return const Stream<List<RideDoc>>.empty();
     return _db!
         .collection('rides')
         .where('status', isEqualTo: 'requested')
+        .limit(limit)
         .snapshots()
         .map((snap) {
           final rides = snap.docs.map(RideDoc.fromFirestore).toList();
@@ -514,8 +630,9 @@ class KonectaBackend {
     String? driverVehicleB64,
   }) async {
     if (!_initialized) return false;
+    lastError = null;
     final cleanName = driverName.trim().isEmpty ? 'KONECTA Driver' : driverName.trim();
-    final cleanPhone = driverPhone.trim().length >= 5 ? driverPhone.trim() : '+2348000000000';
+    final cleanPhone = driverPhone.trim().length >= 5 ? phoneOrDefault(driverPhone) : '+2348000000000';
     final cleanVehicle = driverVehicle.trim().isEmpty ? 'Sedan' : driverVehicle.trim();
     final cleanPlate = driverPlate.trim().length >= 2 ? driverPlate.trim() : 'ABJ-001';
     try {
@@ -544,13 +661,31 @@ class KonectaBackend {
           driverVehicleB64.length <= 290000) {
         payload['driverVehicleB64'] = driverVehicleB64;
       }
-      await _db!.collection('rides').doc(rideId).update(payload);
-      return true;
+      final rideRef = _db!.collection('rides').doc(rideId);
+      final accepted = await _db!.runTransaction<bool>((tx) async {
+        final snap = await tx.get(rideRef);
+        final data = snap.data();
+        if (!snap.exists ||
+            data == null ||
+            data['status'] != 'requested' ||
+            data['driverId'] != null) {
+          return false;
+        }
+        tx.update(rideRef, payload);
+        return true;
+      });
+      if (!accepted) {
+        lastError = 'already_taken';
+      }
+      return accepted;
     } catch (e) {
       lastError = e.toString();
       return false;
     }
   }
+
+  static String phoneOrDefault(String phone) =>
+      phone.trim().length >= 5 ? phone.trim() : '+2348000000000';
 
   Future<void> updateRideStatus(String rideId, String status) async {
     if (!_initialized) return;
