@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
+import 'in_app_notification.dart';
 import 'konecta_backend.dart';
 import 'konecta_location.dart';
 import 'konecta_webrtc_call.dart';
@@ -550,6 +551,10 @@ class _DriverShellState extends State<DriverShell> {
   String _activePassengerPhone = '+2348035550192';
   StreamSubscription<List<RideDoc>>? _requestsSub;
   StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
+  StreamSubscription<List<RideChatMessage>>? _rideMessageSub;
+  final Set<String> _seenRideMessageIds = <String>{};
+  int _unreadPassengerMessages = 0;
+  bool _isPassengerChatOpen = false;
   String? _shownIncomingCallId;
   LatLng? _driverLatLng;
   StreamSubscription<Position>? _positionSub;
@@ -670,6 +675,8 @@ class _DriverShellState extends State<DriverShell> {
   void dispose() {
     _requestsSub?.cancel();
     _incomingCallSub?.cancel();
+    _rideMessageSub?.cancel();
+    dismissInAppChatNotification();
     _positionSub?.cancel();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
@@ -691,7 +698,39 @@ class _DriverShellState extends State<DriverShell> {
       );
   }
 
+  void _listenForPassengerMessages(String rideId, DriverRideRequest trip) {
+    _rideMessageSub?.cancel();
+    _seenRideMessageIds.clear();
+    _unreadPassengerMessages = 0;
+    var firstSnapshot = true;
+    _rideMessageSub = KonectaBackend.instance.streamRideMessages(rideId).listen((msgs) {
+      if (!mounted) return;
+      for (final m in msgs) {
+        if (_seenRideMessageIds.add(m.id) && m.senderRole != 'driver') {
+          final isFresh = !firstSnapshot ||
+              DateTime.now().difference(m.createdAt).inSeconds <= 20;
+          if (isFresh && !_isPassengerChatOpen) {
+            setState(() => _unreadPassengerMessages++);
+            showInAppChatNotification(
+              context: context,
+              senderName: trip.passengerName,
+              messageText: m.text,
+              onTapReply: () => _openPassengerChat(trip),
+            );
+          }
+        }
+      }
+      firstSnapshot = false;
+    });
+  }
+
   void _openPassengerChat(DriverRideRequest trip) {
+    if (_isPassengerChatOpen) return;
+    _isPassengerChatOpen = true;
+    dismissInAppChatNotification();
+    if (_unreadPassengerMessages > 0) {
+      setState(() => _unreadPassengerMessages = 0);
+    }
     final msgCtrl = TextEditingController();
     final msgs = <Map<String, String>>[
       {'from': 'passenger', 'text': 'Hi! I am waiting near the main entrance.'},
@@ -880,7 +919,9 @@ class _DriverShellState extends State<DriverShell> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      _isPassengerChatOpen = false;
+    });
   }
 
   void _listenForPassengerCall(String rideId, DriverRideRequest trip) {
@@ -1355,6 +1396,7 @@ class _DriverShellState extends State<DriverShell> {
                       return;
                     }
                     _listenForPassengerCall(docId, req);
+                    _listenForPassengerMessages(docId, req);
                     setState(() {
                       _activeTrip = req;
                       _activeRideDocId = docId;
@@ -1480,8 +1522,16 @@ class _DriverShellState extends State<DriverShell> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _openPassengerChat(trip),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: const Text('Message'),
+                  icon: Badge.count(
+                    count: _unreadPassengerMessages,
+                    isLabelVisible: _unreadPassengerMessages > 0,
+                    child: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  ),
+                  label: Text(
+                    _unreadPassengerMessages > 0
+                        ? 'Message ($_unreadPassengerMessages)'
+                        : 'Message',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1510,6 +1560,8 @@ class _DriverShellState extends State<DriverShell> {
                 if (_activeRideDocId != null) {
                   KonectaBackend.instance.updateRideStatus(_activeRideDocId!, 'completed');
                 }
+                _rideMessageSub?.cancel();
+                dismissInAppChatNotification();
                 setState(() {
                   _todayEarnings += trip.fareNgn;
                   _history.insert(
@@ -1525,6 +1577,7 @@ class _DriverShellState extends State<DriverShell> {
                   _activeTrip = null;
                   _activeRideDocId = null;
                   _tripStage = 0;
+                  _unreadPassengerMessages = 0;
                 });
                 _toast('Trip completed! Earned ${_formatDriverNgn(trip.fareNgn)}');
               }
@@ -1536,10 +1589,13 @@ class _DriverShellState extends State<DriverShell> {
               if (_activeRideDocId != null) {
                 KonectaBackend.instance.updateRideStatus(_activeRideDocId!, 'cancelled');
               }
+              _rideMessageSub?.cancel();
+              dismissInAppChatNotification();
               setState(() {
                 _activeTrip = null;
                 _activeRideDocId = null;
                 _tripStage = 0;
+                _unreadPassengerMessages = 0;
               });
               _toast('Trip cancelled');
             },

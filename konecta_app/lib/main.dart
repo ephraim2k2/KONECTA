@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 import 'driver_experience.dart';
+import 'in_app_notification.dart';
 import 'konecta_backend.dart';
 import 'konecta_location.dart';
 import 'konecta_webrtc_call.dart';
@@ -1028,6 +1029,10 @@ class _KonectaShellState extends State<KonectaShell> {
   String? _activeRideId;
   StreamSubscription<RideDoc?>? _rideSub;
   StreamSubscription<IncomingVoiceCall?>? _incomingCallSub;
+  StreamSubscription<List<RideChatMessage>>? _rideMessageSub;
+  final Set<String> _seenRideMessageIds = <String>{};
+  int _unreadDriverMessages = 0;
+  bool _isDriverChatOpen = false;
   String? _shownIncomingCallId;
   String _assignedDriverName = 'Musa Ibrahim';
   String _assignedDriverPhone = '+2348034821190';
@@ -1088,6 +1093,8 @@ class _KonectaShellState extends State<KonectaShell> {
   void dispose() {
     _rideSub?.cancel();
     _incomingCallSub?.cancel();
+    _rideMessageSub?.cancel();
+    dismissInAppChatNotification();
     _pricingSub?.cancel();
     _onlineDriversSub?.cancel();
     _pickupController.dispose();
@@ -1236,6 +1243,7 @@ class _KonectaShellState extends State<KonectaShell> {
       _shownIncomingCallId = call.callId;
       _showIncomingDriverCallDialog(call);
     });
+    _listenForDriverMessages(rideId);
     _rideSub = KonectaBackend.instance.streamRide(rideId).listen((ride) {
       if (!mounted || ride == null) return;
       if (ride.status == 'accepted' ||
@@ -1271,21 +1279,27 @@ class _KonectaShellState extends State<KonectaShell> {
           _showToast('$_assignedDriverName accepted your ride');
         }
       } else if (ride.status == 'completed') {
+        _rideMessageSub?.cancel();
+        dismissInAppChatNotification();
         setState(() {
           _locatingDriver = false;
           _driverAccepted = false;
           _activeRideId = null;
           _assignedDriverId = null;
           _assignedRideStatus = 'requested';
+          _unreadDriverMessages = 0;
         });
         _showToast('Trip completed! Thank you for riding with KONECTA.');
       } else if (ride.status == 'cancelled') {
+        _rideMessageSub?.cancel();
+        dismissInAppChatNotification();
         setState(() {
           _locatingDriver = false;
           _driverAccepted = false;
           _activeRideId = null;
           _assignedDriverId = null;
           _assignedRideStatus = 'requested';
+          _unreadDriverMessages = 0;
         });
       }
     });
@@ -1594,7 +1608,40 @@ class _KonectaShellState extends State<KonectaShell> {
     );
   }
 
+  void _listenForDriverMessages(String rideId) {
+    _rideMessageSub?.cancel();
+    _seenRideMessageIds.clear();
+    _unreadDriverMessages = 0;
+    var firstSnapshot = true;
+    _rideMessageSub = KonectaBackend.instance.streamRideMessages(rideId).listen((msgs) {
+      if (!mounted) return;
+      for (final m in msgs) {
+        if (_seenRideMessageIds.add(m.id) && m.senderRole != 'rider') {
+          final isFresh = !firstSnapshot ||
+              DateTime.now().difference(m.createdAt).inSeconds <= 20;
+          if (isFresh && !_isDriverChatOpen) {
+            setState(() => _unreadDriverMessages++);
+            showInAppChatNotification(
+              context: context,
+              senderName: _assignedDriverName,
+              messageText: m.text,
+              avatarBytes: _assignedDriverSelfie,
+              onTapReply: _openDriverChatSheet,
+            );
+          }
+        }
+      }
+      firstSnapshot = false;
+    });
+  }
+
   void _openDriverChatSheet() {
+    if (_isDriverChatOpen) return;
+    _isDriverChatOpen = true;
+    dismissInAppChatNotification();
+    if (_unreadDriverMessages > 0) {
+      setState(() => _unreadDriverMessages = 0);
+    }
     final msgController = TextEditingController();
     final messages = <Map<String, String>>[
       {'from': 'driver', 'text': 'Hello! I accepted your ride and I am on my way.'},
@@ -1640,23 +1687,28 @@ class _KonectaShellState extends State<KonectaShell> {
                 children: [
                   Row(
                     children: [
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 20,
                         backgroundColor: KonectaColors.primarySoft,
-                        child: Icon(Icons.person_rounded, color: KonectaColors.primary),
+                        backgroundImage: _assignedDriverSelfie != null
+                            ? MemoryImage(_assignedDriverSelfie!)
+                            : null,
+                        child: _assignedDriverSelfie == null
+                            ? const Icon(Icons.person_rounded, color: KonectaColors.primary)
+                            : null,
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Musa Ibrahim',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                              _assignedDriverName,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                             ),
                             Text(
-                              'White Toyota Camry · ABJ-482-KW',
-                              style: TextStyle(fontSize: 12, color: KonectaColors.textMuted),
+                              _assignedDriverVehicle,
+                              style: const TextStyle(fontSize: 12, color: KonectaColors.textMuted),
                             ),
                           ],
                         ),
@@ -1794,7 +1846,9 @@ class _KonectaShellState extends State<KonectaShell> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      _isDriverChatOpen = false;
+    });
   }
 
   void _showIncomingDriverCallDialog(IncomingVoiceCall call) {
@@ -2511,10 +2565,13 @@ class _KonectaShellState extends State<KonectaShell> {
                     }
                     _rideSub?.cancel();
                     _incomingCallSub?.cancel();
+                    _rideMessageSub?.cancel();
+                    dismissInAppChatNotification();
                     setState(() {
                       _locatingDriver = false;
                       _driverAccepted = false;
                       _activeRideId = null;
+                      _unreadDriverMessages = 0;
                     });
                     _showToast('Ride request cancelled');
                   },
@@ -2645,8 +2702,16 @@ class _KonectaShellState extends State<KonectaShell> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _openDriverChatSheet,
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                        label: const Text('Message'),
+                        icon: Badge.count(
+                          count: _unreadDriverMessages,
+                          isLabelVisible: _unreadDriverMessages > 0,
+                          child: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                        ),
+                        label: Text(
+                          _unreadDriverMessages > 0
+                              ? 'Message ($_unreadDriverMessages)'
+                              : 'Message',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -2674,10 +2739,13 @@ class _KonectaShellState extends State<KonectaShell> {
                         }
                         _rideSub?.cancel();
                         _incomingCallSub?.cancel();
+                        _rideMessageSub?.cancel();
+                        dismissInAppChatNotification();
                         setState(() {
                           _locatingDriver = false;
                           _driverAccepted = false;
                           _activeRideId = null;
+                          _unreadDriverMessages = 0;
                         });
                       },
                       child: const Text('Cancel Ride'),
