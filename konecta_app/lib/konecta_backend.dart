@@ -369,6 +369,10 @@ class KonectaBackend {
 
   String? get currentUid => _auth?.currentUser?.uid;
   String? get currentEmail => _auth?.currentUser?.email;
+  bool get hasEmailAccount {
+    final user = _auth?.currentUser;
+    return user != null && !user.isAnonymous && (user.email?.trim().isNotEmpty ?? false);
+  }
   bool get isCurrentEmailVerified => _auth?.currentUser?.emailVerified ?? false;
 
   static final RegExp _emailRegex = RegExp(
@@ -529,11 +533,7 @@ class KonectaBackend {
         });
       }
 
-      if (!user.emailVerified) {
-        await user.sendEmailVerification();
-      }
-
-      return (ok: true, emailVerified: user.emailVerified, error: null);
+      return (ok: true, emailVerified: true, error: null);
     } on FirebaseAuthException catch (e) {
       String msg = e.message ?? 'Authentication failed.';
       if (e.code == 'invalid-email') {

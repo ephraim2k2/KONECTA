@@ -183,12 +183,12 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
       setState(() => _error = 'Please fill in your name, phone, vehicle model, and plate number.');
       return;
     }
-    final alreadyVerified = KonectaBackend.instance.isCurrentEmailVerified;
-    if (!alreadyVerified) {
+    final alreadySignedInWithEmail = KonectaBackend.instance.hasEmailAccount;
+    if (!alreadySignedInWithEmail) {
       final email = _emailCtrl.text.trim();
       final password = _passwordCtrl.text;
       if (!KonectaBackend.isValidEmail(email)) {
-        setState(() => _error = 'Please enter a valid email address for verification.');
+        setState(() => _error = 'Please enter a valid email address.');
         return;
       }
       if (password.length < 6) {
@@ -209,7 +209,7 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
       return;
     }
 
-    if (!alreadyVerified) {
+    if (!alreadySignedInWithEmail) {
       setState(() {
         _submitting = true;
         _error = null;
@@ -561,7 +561,7 @@ class DriverVerificationFormState extends State<DriverVerificationForm>
               keyboardType: TextInputType.phone,
               decoration: _fieldDecoration('Phone number', '+234 803 000 0000'),
             ),
-            if (!KonectaBackend.instance.isCurrentEmailVerified) ...[
+            if (!KonectaBackend.instance.hasEmailAccount) ...[
               const SizedBox(height: 12),
               TextField(
                 controller: _emailCtrl,

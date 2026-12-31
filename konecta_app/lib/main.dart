@@ -386,7 +386,6 @@ class _KonectaRoot extends StatefulWidget {
 
 class _KonectaRootState extends State<_KonectaRoot> {
   bool _onboarded = false;
-  bool _pendingEmailVerification = false;
   AppRole _role = AppRole.passenger;
   String _userName = 'Abuja Explorer';
   String _userPhone = '+234 803 000 0000';
@@ -446,24 +445,6 @@ class _KonectaRootState extends State<_KonectaRoot> {
 
   @override
   Widget build(BuildContext context) {
-    if (_pendingEmailVerification) {
-      return _EmailVerificationScreen(
-        email: _userEmail,
-        onVerified: () => setState(() {
-          _pendingEmailVerification = false;
-          _onboarded = true;
-        }),
-        onChangeEmail: () async {
-          await KonectaBackend.instance.signOutAuth();
-          if (!mounted) return;
-          setState(() {
-            _pendingEmailVerification = false;
-            _onboarded = false;
-          });
-        },
-      );
-    }
-
     if (!_onboarded) {
       return _OnboardingScreen(
         onFinishPassenger: (name, phone, email, mode, {bool needsVerification = false}) => setState(() {
@@ -472,11 +453,7 @@ class _KonectaRootState extends State<_KonectaRoot> {
           if (email.trim().isNotEmpty) _userEmail = email.trim();
           _initialMode = mode;
           _role = AppRole.passenger;
-          if (needsVerification) {
-            _pendingEmailVerification = true;
-          } else {
-            _onboarded = true;
-          }
+          _onboarded = true;
         }),
         onFinishDriver: (driverData) => setState(() {
           _driverProfile = driverData;
@@ -485,11 +462,7 @@ class _KonectaRootState extends State<_KonectaRoot> {
           final realEmail = KonectaBackend.instance.currentEmail ?? '';
           if (realEmail.isNotEmpty) _userEmail = realEmail;
           _role = AppRole.driver;
-          if (KonectaBackend.instance.isCurrentEmailVerified) {
-            _onboarded = true;
-          } else {
-            _pendingEmailVerification = true;
-          }
+          _onboarded = true;
         }),
       );
     }
@@ -630,7 +603,7 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
         return;
       }
       if (!KonectaBackend.isValidEmail(email)) {
-        setState(() => _formError = 'Please enter a valid email address (we will send a verification link).');
+        setState(() => _formError = 'Please enter a valid email address.');
         return;
       }
       if (password.length < 6) {
@@ -1112,171 +1085,9 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
                                 ? 'Submit & Start Driving'
                                 : (_signInMode
                                     ? 'Sign In & Continue'
-                                    : 'Create Account & Verify Email'))
+                                    : 'Create Account & Continue'))
                             : 'Continue',
                       ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmailVerificationScreen extends StatefulWidget {
-  const _EmailVerificationScreen({
-    required this.email,
-    required this.onVerified,
-    required this.onChangeEmail,
-  });
-
-  final String email;
-  final VoidCallback onVerified;
-  final VoidCallback onChangeEmail;
-
-  @override
-  State<_EmailVerificationScreen> createState() =>
-      _EmailVerificationScreenState();
-}
-
-class _EmailVerificationScreenState extends State<_EmailVerificationScreen> {
-  bool _checking = false;
-  bool _resending = false;
-  String? _status;
-  bool _isError = false;
-
-  Future<void> _checkVerified() async {
-    setState(() {
-      _checking = true;
-      _status = null;
-      _isError = false;
-    });
-    final ok = await KonectaBackend.instance.refreshEmailVerified();
-    if (!mounted) return;
-    setState(() => _checking = false);
-    if (ok) {
-      widget.onVerified();
-    } else {
-      setState(() {
-        _isError = true;
-        _status =
-            'Email not verified yet. Open the link in your inbox (or spam folder), then tap again.';
-      });
-    }
-  }
-
-  Future<void> _resend() async {
-    setState(() {
-      _resending = true;
-      _status = null;
-      _isError = false;
-    });
-    final sent = await KonectaBackend.instance.resendVerificationEmail();
-    if (!mounted) return;
-    setState(() {
-      _resending = false;
-      _isError = !sent;
-      _status = sent
-          ? 'Verification link re-sent to ${widget.email}.'
-          : 'Could not resend right now. Please wait a moment.';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: KonectaColors.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-              Center(
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: const BoxDecoration(
-                    color: KonectaColors.primarySoft,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.mark_email_read_rounded,
-                    size: 48,
-                    color: KonectaColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'Verify your email',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: KonectaColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'We sent a free verification link to\n${widget.email}\n\nOpen your inbox (or spam folder) and tap the link to activate your KONECTA account.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: KonectaColors.textMuted,
-                ),
-              ),
-              if (_status != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _isError
-                        ? KonectaColors.sosSoft
-                        : KonectaColors.primarySoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    _status!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _isError
-                          ? KonectaColors.sos
-                          : KonectaColors.primaryDark,
-                    ),
-                  ),
-                ),
-              ],
-              const Spacer(),
-              FilledButton(
-                onPressed: _checking ? null : _checkVerified,
-                child: _checking
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text("I've Verified My Email"),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: _resending ? null : _resend,
-                child: Text(
-                  _resending ? 'Sending…' : 'Resend Verification Email',
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: widget.onChangeEmail,
-                child: const Text('Use a different email'),
               ),
             ],
           ),
